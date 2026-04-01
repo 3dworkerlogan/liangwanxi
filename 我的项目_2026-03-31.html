@@ -1,0 +1,2539 @@
+<html lang="zh-CN"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>时标网络图 · 进度计划管理系统</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+:root {
+  --bg:#0b0f1a; --bg2:#0f1624; --surface:#131c2e; --surface2:#1a2540;
+  --border:#243050; --border2:#1e2d48;
+  --accent:#3b82f6; --accent-glow:rgba(59,130,246,0.2);
+  --cyan:#06b6d4; --green:#10b981; --amber:#f59e0b; --red:#ef4444;
+  --violet:#8b5cf6; --rose:#f43f5e;
+  --text:#dde4f0; --text2:#8899b8; --text3:#4a5a7a;
+  --row-h:38px; --bar-h:22px; --day-w:18px;
+  --font-main:'Noto Sans SC',sans-serif;
+  --font-mono:'JetBrains Mono',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font-main);background:var(--bg);color:var(--text);overflow:hidden;height:100vh;display:flex;flex-direction:column}
+button{font-family:var(--font-main);cursor:pointer}
+input,select,textarea{font-family:var(--font-main)}
+
+/* ── SCROLLBARS ── */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--border2)}
+
+/* ── TOP NAV ── */
+.topnav{
+  display:flex;align-items:center;gap:0;
+  background:linear-gradient(90deg,#090e1a 0%,#0f1d35 50%,#090e1a 100%);
+  border-bottom:1px solid var(--border);
+  padding:0 16px;height:52px;flex-shrink:0;
+  position:relative;z-index:200;
+}
+.brand{font-size:16px;font-weight:700;letter-spacing:3px;color:var(--cyan);margin-right:20px;white-space:nowrap}
+.brand span{color:var(--text2);font-weight:300}
+.nav-btn{
+  display:flex;align-items:center;gap:6px;
+  padding:6px 13px;border-radius:5px;border:none;
+  background:transparent;color:var(--text2);font-size:12.5px;
+  transition:all .15s;white-space:nowrap;
+}
+.nav-btn:hover{background:var(--surface2);color:var(--text)}
+.nav-btn.primary{background:var(--accent);color:#fff;font-weight:600}
+.nav-btn.primary:hover{background:#2563eb;box-shadow:0 0 12px var(--accent-glow)}
+.nav-btn.danger{background:rgba(239,68,68,.15);color:var(--red);border:1px solid rgba(239,68,68,.25)}
+.nav-btn.danger:hover{background:rgba(239,68,68,.25)}
+.nav-btn.report-btn{background:rgba(245,158,11,.12);color:var(--amber);border:1px solid rgba(245,158,11,.25)}
+.nav-btn.report-btn:hover{background:rgba(245,158,11,.2)}
+.nav-sep{width:1px;height:24px;background:var(--border);margin:0 6px}
+.project-info{margin-left:auto;display:flex;align-items:center;gap:16px;font-size:11.5px;color:var(--text2)}
+.project-info span b{color:var(--text);font-weight:500}
+#todayBadge{font-family:var(--font-mono);color:var(--amber);font-size:11px}
+
+/* ── MAIN LAYOUT ── */
+.main{display:flex;flex:1;overflow:hidden}
+
+/* ── LEFT PANEL (task tree) ── */
+.left-panel{
+  width:500px;min-width:300px;max-width:900px;flex-shrink:0;
+  background:var(--surface);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;overflow:hidden;
+  position:relative;
+}
+.panel-resize-handle{
+  position:absolute;right:0;top:0;bottom:0;width:5px;
+  cursor:col-resize;z-index:50;
+  background:transparent;transition:background .15s;
+}
+.panel-resize-handle:hover,.panel-resize-handle.dragging{background:var(--accent)}
+.panel-hd{
+  padding:8px 12px;background:var(--surface2);
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:8px;
+  font-size:11px;color:var(--text2);letter-spacing:.8px;text-transform:uppercase;font-weight:600;
+}
+.panel-hd .count{color:var(--accent);font-family:var(--font-mono);font-weight:700}
+.task-tree{overflow-y:auto;flex:1}
+
+/* ── TASK ROW ── */
+.tr{
+  display:flex;align-items:center;
+  height:var(--row-h);
+  border-bottom:1px solid rgba(36,48,80,.4);
+  cursor:pointer;transition:background .12s;
+  position:relative;user-select:none;
+}
+.tr:hover{background:rgba(59,130,246,.06)}
+.tr.selected{background:rgba(59,130,246,.12)!important}
+.tr.drag-over{background:rgba(6,182,212,.12)!important;outline:1px dashed var(--cyan)}
+
+/* Level indicators */
+.tr[data-level="0"] .tn{font-weight:700;font-size:13px;color:#e8f4ff;letter-spacing:.3px}
+.tr[data-level="1"] .tn{font-weight:600;font-size:12.5px;color:#c8daf5}
+.tr[data-level="2"] .tn{font-weight:500;font-size:12px;color:#afc7e8}
+.tr[data-level="3"] .tn{font-weight:400;font-size:11.5px;color:#90b0d4}
+.tr[data-level="4"] .tn{font-weight:300;font-size:11px;color:#7095bc;font-style:italic}
+.tr[data-level="5"] .tn{font-weight:300;font-size:11px;color:#7095bc;font-style:italic}
+.tr[data-level="6"] .tn{font-weight:300;font-size:11px;color:#7095bc;font-style:italic}
+.tr[data-level="7"] .tn{font-weight:300;font-size:11px;color:#7095bc;font-style:italic}
+.tr[data-level="8"] .tn{font-weight:300;font-size:11px;color:#7095bc;font-style:italic}
+.tr[data-level="9"] .tn{font-weight:300;font-size:11px;color:#7095bc;font-style:italic}
+.tr[data-level="10"] .tn{font-weight:300;font-size:11px;color:#7095bc;font-style:italic}
+
+.tr-seq{
+  width:36px;text-align:center;flex-shrink:0;
+  font-size:10px;color:var(--text3);font-family:var(--font-mono);
+}
+/* ── NEW: Predecessor/Successor Columns ── */
+.tr-pred, .tr-succ {
+  width:100px;
+  flex-shrink:0;
+  padding:0 6px;
+  display:flex;
+  align-items:center;
+  gap:3px;
+  flex-wrap:wrap;
+  font-size:10px;
+  border-left:1px solid rgba(36,48,80,.3);
+}
+
+.dep-tag {
+  display:inline-flex;
+  align-items:center;
+  padding:1px 5px;
+  border-radius:3px;
+  font-family:var(--font-mono);
+  font-size:9px;
+  font-weight:600;
+  white-space:nowrap;
+}
+
+.dep-tag.pred {
+  background:rgba(59,130,246,.15);
+  color:var(--accent);
+  border:1px solid rgba(59,130,246,.3);
+}
+
+.dep-tag.succ {
+  background:rgba(16,185,129,.15);
+  color:var(--green);
+  border:1px solid rgba(16,185,129,.3);
+}
+
+/* ── NEW: Progress Frontline ── */
+.progress-frontline {
+  position:absolute;
+  top:0;
+  bottom:0;
+  width:3px;
+  background:linear-gradient(180deg, #ff6b6b 0%, #ee5a6f 100%);
+  z-index:7;
+  box-shadow:0 0 10px rgba(255, 107, 107, 0.6), 0 0 20px rgba(255, 107, 107, 0.3);
+  animation:pulse-glow 2s ease-in-out infinite;
+  pointer-events:none;
+}
+
+@keyframes pulse-glow {
+  0%, 100% {
+    box-shadow:0 0 10px rgba(255, 107, 107, 0.6), 0 0 20px rgba(255, 107, 107, 0.3);
+    filter:brightness(1);
+  }
+  50% {
+    box-shadow:0 0 15px rgba(255, 107, 107, 0.8), 0 0 30px rgba(255, 107, 107, 0.5);
+    filter:brightness(1.2);
+  }
+}
+
+.progress-frontline::before {
+  content:'进度前锋线';
+  position:absolute;
+  top:-28px;
+  left:50%;
+  transform:translateX(-50%);
+  background:linear-gradient(135deg, #ff6b6b, #ee5a6f);
+  color:white;
+  padding:4px 10px;
+  border-radius:4px;
+  font-size:10px;
+  font-weight:700;
+  white-space:nowrap;
+  box-shadow:0 2px 8px rgba(0,0,0,0.3);
+  letter-spacing:0.5px;
+}
+.progress-frontline::after {
+  content:'';
+  position:absolute;
+  top:-6px;
+  left:50%;
+  transform:translateX(-50%);
+  width:0;
+  height:0;
+  border-left:5px solid transparent;
+  border-right:5px solid transparent;
+  border-top:6px solid #ee5a6f;
+}
+.tr-expand{
+  width:18px;height:18px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  font-size:9px;color:var(--text2);border-radius:3px;
+  transition:transform .2s;
+}
+.tr-expand.open{transform:rotate(90deg)}
+.tr-expand.leaf{opacity:0;pointer-events:none}
+
+/* WBS badge */
+.wbs-badge{
+  font-family:var(--font-mono);font-size:9px;
+  padding:1px 5px;border-radius:3px;
+  background:rgba(59,130,246,.1);color:var(--accent);
+  border:1px solid rgba(59,130,246,.2);
+  flex-shrink:0;white-space:nowrap;
+  max-width:80px;overflow:hidden;text-overflow:ellipsis;
+}
+.tr[data-level="0"] .wbs-badge{background:rgba(6,182,212,.1);color:var(--cyan);border-color:rgba(6,182,212,.3)}
+
+/* Level guide lines */
+.tr-lines{display:flex;flex-shrink:0;align-items:stretch;height:100%}
+.vline{width:16px;flex-shrink:0;position:relative}
+.vline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:1px;background:rgba(59,130,246,.15)}
+.vline.last::before{bottom:50%}
+.vline::after{content:'';position:absolute;left:8px;top:50%;width:8px;height:1px;background:rgba(59,130,246,.15)}
+.vline.first::after{display:none}
+
+.tn{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;padding-right:6px}
+.status-pill{
+  width:7px;height:7px;border-radius:50%;flex-shrink:0;margin-right:8px;
+  box-shadow:0 0 4px currentColor;
+}
+
+/* ── GANTT PANEL ── */
+.right-panel{flex:1;display:flex;flex-direction:column;overflow:hidden;background:var(--bg2)}
+.time-header{flex-shrink:0;background:var(--surface2);border-bottom:2px solid var(--border)}
+.months-row{display:flex;border-bottom:1px solid var(--border)}
+.month-cell{
+  font-size:10.5px;font-weight:700;color:var(--cyan);
+  padding:4px 6px;border-right:1px solid var(--border);
+  font-family:var(--font-mono);flex-shrink:0;text-align:center;
+}
+.weeks-row{display:flex}
+.week-cell{
+  font-size:9px;color:var(--text2);
+  padding:3px 2px;border-right:1px solid rgba(36,48,80,.4);
+  flex-shrink:0;text-align:center;font-family:var(--font-mono);
+  overflow:hidden;
+}
+.week-cell.today-week{color:var(--amber);background:rgba(245,158,11,.05)}
+.chart-scroll{flex:1;overflow:auto;position:relative}
+.chart-inner{position:relative}
+
+/* Grid */
+.gl{position:absolute;top:0;bottom:0;pointer-events:none}
+.gl.day{width:1px;background:rgba(36,48,80,.2)}
+.gl.week{width:1px;background:rgba(36,48,80,.4)}
+.gl.month{width:1px;background:rgba(59,130,246,.15)}
+.gl.today{width:2px;background:rgba(245,158,11,.5);box-shadow:0 0 6px rgba(245,158,11,.3);z-index:5}
+
+/* Gantt rows */
+.gr{
+  height:var(--row-h);display:flex;align-items:center;
+  border-bottom:1px solid rgba(36,48,80,.2);
+  position:relative;transition:background .12s;
+}
+.gr:hover{background:rgba(59,130,246,.03)}
+.gr[data-level="0"]{background:rgba(26,37,64,.3)}
+
+/* Today label */
+.today-label{
+  position:absolute;top:-18px;left:50%;transform:translateX(-50%);
+  font-size:8px;font-weight:700;color:var(--amber);
+  font-family:var(--font-mono);letter-spacing:.5px;white-space:nowrap;
+}
+
+/* Task bars */
+.bar{
+  position:absolute;border-radius:3px;cursor:pointer;
+  display:flex;align-items:center;overflow:hidden;
+  transition:filter .12s,transform .1s;z-index:2;
+  box-shadow:0 1px 6px rgba(0,0,0,.3);
+}
+.bar:hover{filter:brightness(1.18);transform:scaleY(1.08);z-index:10}
+.bar-plan{
+  height:var(--bar-h);
+  background:linear-gradient(90deg,#1d3f7a,#3b82f6);
+  border:1px solid rgba(59,130,246,.5);
+}
+.bar-group{
+  height:16px;
+  background:linear-gradient(90deg,#0c5a6e,#0891b2);
+  border:1px solid rgba(6,182,212,.5);
+}
+.bar-l0{
+  height:18px;
+  background:linear-gradient(90deg,#164e63,#0e7490);
+  border:1px solid rgba(6,182,212,.6);
+}
+.bar-progress{height:100%;background:rgba(255,255,255,.18);border-radius:3px 0 0 3px;transition:width .4s}
+.milestone-diamond{
+  position:absolute;width:14px;height:14px;
+  background:var(--amber);border:2px solid rgba(245,158,11,.8);
+  transform:rotate(45deg);border-radius:2px;
+  cursor:pointer;z-index:3;
+  box-shadow:0 0 8px rgba(245,158,11,.4);
+}
+.milestone-diamond:hover{filter:brightness(1.3);transform:rotate(45deg) scale(1.15)}
+.actual-bar{
+  position:absolute;height:8px;bottom:5px;
+  border-radius:2px;z-index:3;pointer-events:none;
+  transition:all .3s;
+}
+.actual-bar.ok{background:linear-gradient(90deg,#065f46,#10b981)}
+.actual-bar.late{background:linear-gradient(90deg,#7f1d1d,#ef4444)}
+.actual-bar.partial{background:linear-gradient(90deg,#78350f,#f59e0b)}
+
+/* ── DETAIL PANEL ── */
+.detail-panel{
+  width:0;flex-shrink:0;overflow:hidden;
+  background:var(--surface);border-left:1px solid var(--border);
+  transition:width .25s ease;display:flex;flex-direction:column;
+}
+.detail-panel.open{width:300px}
+.detail-hd{
+  padding:10px 14px;background:var(--surface2);border-bottom:1px solid var(--border);
+  display:flex;justify-content:space-between;align-items:center;flex-shrink:0;
+}
+.detail-hd-title{font-size:11px;font-weight:700;color:var(--cyan);letter-spacing:.8px;text-transform:uppercase}
+.x-btn{cursor:pointer;color:var(--text2);padding:3px 7px;border-radius:3px;font-size:14px;transition:all .12s;border:none;background:transparent}
+.x-btn:hover{background:rgba(239,68,68,.2);color:var(--red)}
+.detail-body{padding:14px;overflow-y:auto;flex:1}
+.d-name{font-size:14px;font-weight:600;color:var(--text);line-height:1.4;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--border)}
+.d-sec{margin-bottom:16px}
+.d-sec-title{font-size:9.5px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:8px}
+.d-field{margin-bottom:9px}
+.d-label{font-size:10px;color:var(--text2);margin-bottom:3px}
+.d-val{font-size:12.5px;color:var(--text);font-family:var(--font-mono)}
+.inp{
+  width:100%;background:var(--bg);border:1px solid var(--border);
+  border-radius:4px;color:var(--text);font-family:var(--font-mono);
+  font-size:12px;padding:6px 9px;outline:none;transition:border-color .15s;
+  margin-top:3px;
+}
+.inp:focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-glow)}
+.status-badge{
+  display:flex;align-items:center;justify-content:center;gap:5px;
+  padding:5px 10px;border-radius:20px;font-size:11px;font-weight:600;
+  margin-bottom:10px;width:100%;
+}
+.sb-normal{background:rgba(100,116,139,.15);color:#94a3b8;border:1px solid rgba(100,116,139,.3)}
+.sb-ok{background:rgba(16,185,129,.15);color:#34d399;border:1px solid rgba(16,185,129,.3)}
+.sb-progress{background:rgba(59,130,246,.15);color:#60a5fa;border:1px solid rgba(59,130,246,.3)}
+.sb-warn{background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.3)}
+.sb-late{background:rgba(239,68,68,.15);color:#f87171;border:1px solid rgba(239,68,68,.3)}
+.save-btn{
+  width:100%;padding:7px;background:var(--accent);border:none;border-radius:5px;
+  color:#fff;font-size:12px;font-weight:600;cursor:pointer;margin-top:10px;
+  transition:all .18s;
+}
+.save-btn:hover{background:#2563eb;box-shadow:0 3px 10px var(--accent-glow);transform:translateY(-1px)}
+
+/* ── STATUS BAR ── */
+.statusbar{
+  display:flex;align-items:center;gap:14px;padding:5px 16px;
+  background:var(--surface);border-top:1px solid var(--border);
+  font-size:11px;color:var(--text2);flex-shrink:0;flex-wrap:wrap;
+}
+.sb-item{display:flex;align-items:center;gap:4px}
+.sb-num{font-family:var(--font-mono);font-weight:700;font-size:12.5px}
+.sb-num.c{color:var(--green)} .sb-num.b{color:var(--accent)}
+.sb-num.y{color:var(--amber)} .sb-num.r{color:var(--red)} .sb-num.g{color:var(--text2)}
+
+/* ── MODAL OVERLAY ── */
+.overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);
+  z-index:1000;display:none;align-items:flex-start;justify-content:center;padding:20px;
+  overflow-y:auto;
+}
+.overlay.show{display:flex}
+.modal{
+  background:var(--surface);border:1px solid var(--border);border-radius:10px;
+  width:100%;max-width:960px;margin:auto;
+  box-shadow:0 20px 60px rgba(0,0,0,.6);overflow:hidden;
+}
+.modal-hd{
+  padding:16px 20px;background:var(--surface2);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+}
+.modal-title{font-size:15px;font-weight:700;color:var(--text);display:flex;align-items:center;gap:8px}
+.modal-body{padding:20px;overflow-y:auto;max-height:calc(100vh - 140px)}
+.modal-footer{padding:12px 20px;background:var(--surface2);border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end}
+
+/* Task Editor */
+.task-editor{margin-bottom:20px}
+.te-hd{
+  display:flex;align-items:center;gap:8px;
+  padding:8px 10px;background:var(--surface2);border-radius:6px 6px 0 0;
+  border:1px solid var(--border);border-bottom:none;font-size:11.5px;font-weight:600;color:var(--text2);
+}
+.te-table{width:100%;border-collapse:collapse;border:1px solid var(--border)}
+.te-table th{
+  background:var(--surface2);padding:7px 10px;
+  font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:1px;font-weight:600;
+  text-align:left;border-bottom:1px solid var(--border);white-space:nowrap;
+}
+.te-table td{padding:3px 4px;border-bottom:1px solid rgba(36,48,80,.3)}
+.te-table tr:hover td{background:rgba(59,130,246,.04)}
+.te-inp{
+  width:100%;background:transparent;border:1px solid transparent;
+  border-radius:3px;color:var(--text);font-family:var(--font-main);
+  font-size:12px;padding:4px 7px;outline:none;transition:border-color .12s;
+}
+.te-inp:focus{background:var(--bg);border-color:var(--accent);box-shadow:0 0 0 1px var(--accent-glow)}
+.te-inp[type=date]{font-family:var(--font-mono);font-size:11.5px}
+.te-inp[type=number]{font-family:var(--font-mono);font-size:11.5px}
+.level-select{font-size:11px;font-family:var(--font-main)}
+.add-row-btn{
+  padding:4px 10px;font-size:11px;background:rgba(59,130,246,.12);
+  border:1px solid rgba(59,130,246,.25);border-radius:3px;color:var(--accent);
+  cursor:pointer;transition:all .12s;
+}
+.add-row-btn:hover{background:rgba(59,130,246,.25)}
+.del-row-btn{
+  padding:3px 8px;font-size:11px;background:transparent;
+  border:1px solid transparent;border-radius:3px;color:var(--text2);
+  cursor:pointer;transition:all .12s;
+}
+.del-row-btn:hover{background:rgba(239,68,68,.15);color:var(--red);border-color:rgba(239,68,68,.3)}
+.move-btn{padding:2px 5px;background:transparent;border:none;color:var(--text2);cursor:pointer;font-size:12px;transition:color .12s}
+.move-btn:hover{color:var(--text)}
+
+/* Level indentation in editor */
+.indent-pip{
+  display:inline-block;width:10px;height:10px;border-radius:1px;
+  background:var(--accent);opacity:.6;margin-right:2px;vertical-align:middle;flex-shrink:0;
+}
+
+/* ── REPORT MODAL ── */
+.report-section{margin-bottom:24px}
+.report-section-title{
+  font-size:12px;font-weight:700;color:var(--text2);
+  text-transform:uppercase;letter-spacing:1.5px;margin-bottom:12px;
+  display:flex;align-items:center;gap:8px;padding-bottom:6px;
+  border-bottom:1px solid var(--border);
+}
+.report-count{
+  font-family:var(--font-mono);font-size:13px;font-weight:700;
+  padding:1px 8px;border-radius:10px;
+}
+.rc-red{background:rgba(239,68,68,.2);color:var(--red)}
+.rc-amber{background:rgba(245,158,11,.2);color:var(--amber)}
+.rc-green{background:rgba(16,185,129,.2);color:var(--green)}
+.rc-blue{background:rgba(59,130,246,.2);color:var(--accent)}
+.rc-gray{background:rgba(100,116,139,.2);color:#94a3b8}
+
+.report-table{width:100%;border-collapse:collapse;font-size:12px}
+.report-table th{
+  background:var(--surface2);padding:6px 10px;
+  font-size:10px;color:var(--text2);letter-spacing:1px;text-transform:uppercase;
+  text-align:left;border-bottom:1px solid var(--border);white-space:nowrap;
+}
+.report-table td{
+  padding:7px 10px;border-bottom:1px solid rgba(36,48,80,.3);
+  color:var(--text);
+}
+.report-table tr:hover td{background:rgba(59,130,246,.04)}
+.report-table td.mono{font-family:var(--font-mono);font-size:11px}
+.days-badge{
+  display:inline-flex;align-items:center;padding:2px 8px;
+  border-radius:10px;font-family:var(--font-mono);font-size:11px;font-weight:600;
+}
+.db-red{background:rgba(239,68,68,.15);color:var(--red);border:1px solid rgba(239,68,68,.25)}
+.db-amber{background:rgba(245,158,11,.15);color:var(--amber);border:1px solid rgba(245,158,11,.25)}
+.db-green{background:rgba(16,185,129,.15);color:var(--green);border:1px solid rgba(16,185,129,.25)}
+.wbs-chip{
+  font-family:var(--font-mono);font-size:9.5px;padding:1px 5px;
+  border-radius:3px;background:rgba(59,130,246,.1);color:var(--accent);
+  border:1px solid rgba(59,130,246,.2);
+}
+.print-hint{font-size:10.5px;color:var(--text2);padding:8px 10px;background:var(--surface2);border-radius:4px;margin-top:12px;text-align:center}
+
+/* ── TOAST ── */
+.toast{
+  position:fixed;bottom:20px;right:20px;z-index:2000;
+  background:var(--surface);border:1px solid var(--border);border-radius:7px;
+  padding:11px 16px;font-size:12.5px;min-width:260px;max-width:340px;
+  box-shadow:0 8px 24px rgba(0,0,0,.5);
+  transform:translateY(10px);opacity:0;pointer-events:none;
+  transition:all .25s ease;
+}
+.toast.show{transform:none;opacity:1}
+.toast.t-ok{border-color:rgba(16,185,129,.35)}
+.toast.t-warn{border-color:rgba(245,158,11,.35)}
+.toast.t-err{border-color:rgba(239,68,68,.35)}
+.toast-icon{font-size:14px;margin-right:7px}
+
+/* ── EMPTY STATE ── */
+.empty-state{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  height:100%;padding:40px;text-align:center;color:var(--text2);
+}
+.empty-icon{font-size:48px;margin-bottom:16px;opacity:.4}
+.empty-title{font-size:15px;font-weight:600;color:var(--text);margin-bottom:8px}
+.empty-sub{font-size:12px;line-height:1.7;max-width:280px}
+
+/* ── TOOLTIP ── */
+.gtip{
+  position:fixed;pointer-events:none;z-index:3000;
+  background:rgba(11,15,26,.97);border:1px solid var(--border);
+  border-radius:6px;padding:9px 13px;font-size:11.5px;max-width:240px;
+  box-shadow:0 6px 20px rgba(0,0,0,.5);opacity:0;transition:opacity .12s;
+}
+.gtip.vis{opacity:1}
+.gtip-name{font-weight:600;color:var(--cyan);margin-bottom:5px;line-height:1.3}
+.gtip-row{display:flex;justify-content:space-between;gap:12px;margin-top:2px;font-family:var(--font-mono);font-size:10.5px}
+.gtip-row span:first-child{color:var(--text2)}
+
+/* ── TODAY DASHBOARD ── */
+.td-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.75);backdrop-filter:blur(4px);
+  z-index:1000;display:none;align-items:flex-start;justify-content:center;
+  padding:24px 20px;overflow-y:auto;
+}
+.td-overlay.show{display:flex}
+.td-modal{
+  background:var(--surface);border:1px solid var(--border);border-radius:12px;
+  width:100%;max-width:860px;margin:auto;
+  box-shadow:0 20px 60px rgba(0,0,0,.6);overflow:hidden;
+}
+.td-hd{
+  padding:16px 20px;
+  background:linear-gradient(90deg,rgba(139,92,246,.2),rgba(59,130,246,.1));
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+}
+.td-date{font-family:var(--font-mono);font-size:13px;color:#a78bfa;font-weight:700;letter-spacing:1px}
+.td-body{padding:20px;overflow-y:auto;max-height:calc(100vh - 120px)}
+.td-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:22px}
+.td-stat{
+  background:var(--surface2);border-radius:8px;padding:14px 16px;
+  border:1px solid var(--border);text-align:center;
+}
+.td-stat-n{font-size:26px;font-weight:700;font-family:var(--font-mono);line-height:1}
+.td-stat-l{font-size:11px;color:var(--text2);margin-top:5px}
+.td-section{margin-bottom:20px}
+.td-section-title{
+  font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;
+  color:var(--text2);padding:6px 0;margin-bottom:8px;
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:8px;
+}
+.td-card{
+  display:flex;align-items:center;gap:0;
+  background:var(--bg2);border:1px solid var(--border2);border-radius:6px;
+  margin-bottom:6px;overflow:hidden;transition:background .12s;
+}
+.td-card:hover{background:var(--surface2)}
+.td-card-accent{width:4px;flex-shrink:0;align-self:stretch}
+.td-card-body{padding:9px 12px;flex:1;min-width:0}
+.td-card-name{font-size:13px;font-weight:500;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.td-card-meta{display:flex;align-items:center;gap:10px;margin-top:3px;font-size:11px;color:var(--text2)}
+.td-card-sec{
+  font-size:10px;padding:1px 7px;border-radius:3px;flex-shrink:0;
+  background:rgba(6,182,212,.1);color:var(--cyan);border:1px solid rgba(6,182,212,.2);
+  font-family:var(--font-mono);
+}
+.td-card-dates{font-family:var(--font-mono);font-size:10.5px}
+.td-empty{text-align:center;padding:20px;color:var(--text2);font-size:12px;opacity:.6}
+
+/* Print styles */
+@media print {
+  body{background:#fff;color:#000}
+  .topnav,.left-panel,.detail-panel,.statusbar{display:none!important}
+  .right-panel{width:100%}
+  .modal{box-shadow:none;border:none}
+  .overlay{position:static;background:none;backdrop-filter:none;display:block;padding:0}
+  .modal-footer{display:none}
+}
+</style>
+</head>
+<body>
+
+<!-- TOP NAV -->
+<div class="topnav">
+  <div class="brand">SCHED<span>·</span>PRO</div>
+  <div class="nav-sep"></div>
+  <button class="nav-btn" onclick="openEditor()">✦ 编辑任务</button>
+  <button class="nav-btn" onclick="setProjectDates()">📅 项目时间设置</button>
+  <div class="nav-sep"></div>
+  <button class="nav-btn report-btn" onclick="showReport('delay')">⚠ 滞后预警报表</button>
+  <button class="nav-btn report-btn" onclick="showReport('upcoming')">🔔 即将开工报表</button>
+  <button class="nav-btn report-btn" onclick="showReport('full')">📊 综合报告</button>
+  <button class="nav-btn" onclick="showTodayDashboard()" style="background:rgba(139,92,246,.15);color:#a78bfa;border:1px solid rgba(139,92,246,.3)" id="todayDashBtn">📋 今日看板</button>
+  <div class="nav-sep"></div>
+  <button class="nav-btn primary" onclick="renderAll()">↺ 刷新图表</button>
+  <button class="nav-btn primary" onclick="exportData()" style="background:#0e7490;border:none">💾 保存文件</button>
+  <button class="nav-btn" onclick="exportJSON()">⬇ 导出 JSON</button>
+  <button class="nav-btn" onclick="importData()">⬆ 导入数据</button>
+  <div class="project-info">
+    <span>项目: <b id="projNameDisplay">我的项目</b></span>
+    <span>今日: <b id="todayBadge">2026-03-31</b></span>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+  <!-- Left: Task Tree -->
+  <div class="left-panel" id="leftPanel">
+    <div class="panel-hd">任务列表 <span class="count" id="taskCountBadge">0</span></div>
+    <div class="task-tree" id="taskTree"><div class="empty-state"><div class="empty-icon">◈</div><div class="empty-title">暂无任务</div><div class="empty-sub">点击顶部「编辑任务」添加任务和工期</div></div></div>
+    <div class="panel-resize-handle" id="panelResizeHandle"></div>
+  </div>
+
+  <!-- Right: Gantt -->
+  <div class="right-panel">
+    <div class="time-header" id="timeHeader">
+      <div class="months-row" id="monthsRow"><div class="month-cell" style="width: 558px;">2026年3月</div><div class="month-cell" style="width: 540px;">2026年4月</div><div class="month-cell" style="width: 0px;">2026年5月</div></div>
+      <div class="weeks-row" id="weeksRow"><div class="week-cell" style="width: 126px;">3/1</div><div class="week-cell" style="width: 126px;">3/8</div><div class="week-cell" style="width: 126px;">3/15</div><div class="week-cell" style="width: 126px;">3/22</div><div class="week-cell today-week" style="width: 126px;">3/29</div><div class="week-cell" style="width: 126px;">4/5</div><div class="week-cell" style="width: 126px;">4/12</div><div class="week-cell" style="width: 126px;">4/19</div><div class="week-cell" style="width: 90px;">4/26</div></div>
+    </div>
+    <div class="chart-scroll" id="chartScroll">
+      <div class="chart-inner" id="chartInner" style="width: 1098px; min-height: 0px;"><div class="gl month" style="left: 0px;"></div><div class="gl week" style="left: 18px;"></div><div class="gl week" style="left: 144px;"></div><div class="gl week" style="left: 270px;"></div><div class="gl week" style="left: 396px;"></div><div class="gl week" style="left: 522px;"></div><div class="gl month" style="left: 558px;"></div><div class="gl week" style="left: 648px;"></div><div class="gl week" style="left: 774px;"></div><div class="gl week" style="left: 900px;"></div><div class="gl week" style="left: 1026px;"></div><div class="gl today" style="left: 522px;"><div class="today-label">今日</div></div></div>
+    </div>
+  </div>
+
+  <!-- Detail Panel -->
+  <div class="detail-panel open" id="detailPanel">
+    <div class="detail-hd">
+      <span class="detail-hd-title">任务详情</span>
+      <button class="x-btn" onclick="closeDetail()">✕</button>
+    </div>
+    <div class="detail-body" id="detailBody"><div class="d-name">HALO Infrastructure Progress Schedule</div><div class="status-badge sb-warn">⚡ 应已开工</div><div class="d-sec"><div class="d-sec-title">基本信息</div><div class="d-field"><div class="d-label">WBS 编号</div><div class="d-val">1</div></div><div class="d-field"><div class="d-label">层级</div><div class="d-val">第 1 级</div></div><div class="d-field"><div class="d-label">计划开始</div><div class="d-val">2026-03-25</div></div><div class="d-field"><div class="d-label">计划完成</div><div class="d-val">2026-05-31</div></div><div class="d-field"><div class="d-label">计划工期</div><div class="d-val">67 天</div></div></div><div class="d-sec"><div class="d-sec-title">实际进度录入</div><div class="d-field"><div class="d-label">实际开始日期</div><input class="inp" type="date" id="dp-as"></div><div class="d-field"><div class="d-label">实际完成日期</div><input class="inp" type="date" id="dp-ae"></div><button class="save-btn">💾 保存实际进度</button></div><div class="d-sec"><div class="d-sec-title">状态说明</div><div style="font-size:11px;color:var(--text2);line-height:1.8">⚡ 计划开始日期 2026-03-25 已到达（今日 2026-03-31），任务应已开工，请录入实际开始日期！</div></div></div>
+  </div>
+</div>
+
+<!-- Status Bar -->
+<div class="statusbar" id="statusbar">
+    <div class="sb-item"><span class="sb-num g">0</span> 总任务</div>
+    <div class="sb-item"><span class="sb-num c">0</span> 已完成</div>
+    <div class="sb-item"><span class="sb-num b">0</span> 进行中</div>
+    <div class="sb-item"><span class="sb-num y">0</span> 即将/应开工</div>
+    <div class="sb-item"><span class="sb-num r">0</span> 延误</div>
+    <div class="sb-item"><span class="sb-num g">0</span> 未开始</div>
+    <div style="margin-left:auto;font-size:10.5px;color:var(--text2)">预警阈值: 超期 &gt;0天 | 即将开工: 7天内</div>
+  </div>
+
+<!-- TOOLTIP -->
+<div class="gtip" id="gtip" style="left: 442px; top: 113px;">
+      <div class="gtip-name">HALO Infrastructure Progress Schedule</div>
+      <div class="gtip-row"><span>WBS</span><span>1</span></div>
+      <div class="gtip-row"><span>计划开始</span><span>2026-03-25</span></div>
+      <div class="gtip-row"><span>计划完成</span><span>2026-05-31</span></div>
+      <div class="gtip-row"><span>工期</span><span>67 天</span></div>
+      
+      
+      <div class="gtip-row"><span>状态</span><span style="color:#f59e0b">⚡ 应已开工</span></div>
+    </div>
+
+<!-- TASK EDITOR MODAL -->
+<div class="overlay" id="editorModal">
+  <div class="modal">
+    <div class="modal-hd">
+      <div class="modal-title">✦ 任务编辑器 <span style="font-size:11px;color:var(--text2);font-weight:400">— 点击单元格直接编辑</span></div>
+      <button class="x-btn" onclick="closeModal('editorModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex;gap:8px;margin-bottom:12px;align-items:center;flex-wrap:wrap">
+        <button class="nav-btn primary" onclick="addTask(null)">+ 添加一级任务</button>
+        <button class="nav-btn" onclick="addTask('sub')">+ 添加子任务</button>
+        <button class="nav-btn" onclick="addMilestone()">◆ 添加里程碑</button>
+        <div class="nav-sep"></div>
+        <span style="font-size:11px;color:var(--text2)">选中行后可添加子任务；拖拽 ≡ 图标调整顺序</span>
+      </div>
+      <div id="editorTableWrap"><div style="text-align:center;padding:40px;color:var(--text2)">暂无任务，点击「添加一级任务」开始</div></div>
+    </div>
+    <div class="modal-footer">
+      <button class="nav-btn" onclick="closeModal('editorModal')">关闭</button>
+      <button class="nav-btn primary" onclick="applyEditor()">✓ 应用并渲染图表</button>
+    </div>
+  </div>
+</div>
+
+<!-- PROJECT SETTINGS MODAL -->
+<div class="overlay" id="settingsModal">
+  <div class="modal" style="max-width:500px">
+    <div class="modal-hd">
+      <div class="modal-title">📅 项目时间设置</div>
+      <button class="x-btn" onclick="closeModal('settingsModal')">✕</button>
+    </div>
+    <div class="modal-body" style="display:grid;gap:16px">
+      <div class="d-field"><div class="d-label">项目名称</div><input class="inp" id="s-projName" type="text" placeholder="输入项目名称"></div>
+      <div class="d-field"><div class="d-label">今日日期 (用于状态判断)</div><input class="inp" id="s-today" type="date"></div>
+      <div class="d-field"><div class="d-label">滞后预警阈值 (超出计划完成日多少天触发预警)</div><input class="inp" id="s-lateThresh" type="number" value="0" min="0"></div>
+      <div class="d-field"><div class="d-label">即将开工预警提前天数 (计划开始前几天提醒)</div><input class="inp" id="s-upcomingDays" type="number" value="7" min="1"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="nav-btn" onclick="closeModal('settingsModal')">取消</button>
+      <button class="nav-btn primary" onclick="saveSettings()">✓ 保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- REPORT MODAL -->
+<div class="overlay" id="reportModal">
+  <div class="modal" style="max-width:1000px">
+    <div class="modal-hd">
+      <div class="modal-title" id="reportTitle">📊 综合进度报告</div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="nav-btn" onclick="window.print()" style="font-size:11px">🖨 打印</button>
+        <button class="x-btn" onclick="closeModal('reportModal')">✕</button>
+      </div>
+    </div>
+    <div class="modal-body" id="reportBody">
+    <div style="display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap">
+      <div style="background:rgba(100,116,139,.1);border:1px solid rgba(100,116,139,.2);border-radius:7px;padding:14px 20px;min-width:120px;text-align:center;flex:1">
+        <div style="font-size:26px;font-weight:700;color:#94a3b8;font-family:var(--font-mono)">0</div>
+        <div style="font-size:11px;color:var(--text2);margin-top:4px">总任务数</div>
+      </div><div style="background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.2);border-radius:7px;padding:14px 20px;min-width:120px;text-align:center;flex:1">
+        <div style="font-size:26px;font-weight:700;color:var(--green);font-family:var(--font-mono)">0</div>
+        <div style="font-size:11px;color:var(--text2);margin-top:4px">已完成</div>
+      </div><div style="background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.2);border-radius:7px;padding:14px 20px;min-width:120px;text-align:center;flex:1">
+        <div style="font-size:26px;font-weight:700;color:var(--accent);font-family:var(--font-mono)">0</div>
+        <div style="font-size:11px;color:var(--text2);margin-top:4px">进行中</div>
+      </div><div style="background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.2);border-radius:7px;padding:14px 20px;min-width:120px;text-align:center;flex:1">
+        <div style="font-size:26px;font-weight:700;color:var(--red);font-family:var(--font-mono)">0</div>
+        <div style="font-size:11px;color:var(--text2);margin-top:4px">滞后</div>
+      </div><div style="background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.2);border-radius:7px;padding:14px 20px;min-width:120px;text-align:center;flex:1">
+        <div style="font-size:26px;font-weight:700;color:var(--amber);font-family:var(--font-mono)">0%</div>
+        <div style="font-size:11px;color:var(--text2);margin-top:4px">完成率%</div>
+      </div>
+    </div>
+
+    <div class="report-section">
+      <div class="report-section-title">📋 全部任务清单 <span class="report-count rc-gray">0</span></div>
+      <table class="report-table">
+        <thead><tr>
+          <th>所属分区</th><th>任务名称</th><th>计划开始</th><th>计划完成</th><th>实际开始</th><th>实际完成</th><th>工期</th><th>状态</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="print-hint">项目：我的项目 &nbsp;·&nbsp; 报告时间：2026-03-31 &nbsp;·&nbsp; 点击「打印」可保存为 PDF</div>
+  </div>
+    <div class="modal-footer">
+      <button class="nav-btn" onclick="closeModal('reportModal')">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- TODAY DASHBOARD -->
+<div class="td-overlay" id="todayDashOverlay" onclick="if(event.target===this)closeTodayDash()">
+  <div class="td-modal">
+    <div class="td-hd">
+      <div style="display:flex;align-items:center;gap:10px">
+        <span style="font-size:18px">📋</span>
+        <div>
+          <div style="font-size:15px;font-weight:700;color:var(--text)">今日看板</div>
+          <div class="td-date" id="tdDate">2026-03-31</div>
+        </div>
+      </div>
+      <button class="x-btn" onclick="closeTodayDash()">✕</button>
+    </div>
+    <div class="td-body" id="tdBody"><div class="td-stats"><div class="td-stat"><div class="td-stat-n" style="color:#3b82f6">0</div><div class="td-stat-l">今日开工</div></div><div class="td-stat"><div class="td-stat-n" style="color:#06b6d4">0</div><div class="td-stat-l">进行中</div></div><div class="td-stat"><div class="td-stat-n" style="color:#ef4444">0</div><div class="td-stat-l">超期未完</div></div><div class="td-stat"><div class="td-stat-n" style="color:#10b981">0</div><div class="td-stat-l">今日完成</div></div></div><div class="td-empty"><div style="font-size:36px;margin-bottom:10px">🌤</div>今日暂无需关注的任务</div></div>
+  </div>
+</div>
+
+<!-- IMPORT MODAL -->
+<div class="overlay" id="importModal">
+  <div class="modal" style="max-width:700px">
+    <div class="modal-hd">
+      <div class="modal-title">⬆ 导入数据</div>
+      <button class="x-btn" onclick="closeModal('importModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <!-- Tabs -->
+      <div style="display:flex;gap:0;margin-bottom:16px;border-bottom:1px solid var(--border)">
+        <button id="tab-excel" onclick="switchImportTab('excel')" style="padding:7px 18px;font-size:12px;font-weight:600;background:var(--accent);color:#fff;border:none;border-radius:5px 5px 0 0;cursor:pointer">📊 从 Excel/MPP 粘贴</button>
+        <button id="tab-json" onclick="switchImportTab('json')" style="padding:7px 18px;font-size:12px;font-weight:600;background:transparent;color:var(--text2);border:none;border-radius:5px 5px 0 0;cursor:pointer">{ } JSON 导入</button>
+      </div>
+
+      <!-- Excel Tab -->
+      <div id="pane-excel">
+        <div style="font-size:11.5px;color:var(--text2);margin-bottom:8px;line-height:1.7">
+          在 Excel 中选中含 <b style="color:var(--text)">任务名称、工期、开始时间、完成时间、前置任务</b> 的列（含表头），复制后粘贴到下方。<br>
+          支持列顺序自动识别，任务名称缩进（空格/Tab）自动转换为父子层级，前置任务格式如 <b style="color:var(--cyan)">5、5FS、5FS+1 day</b> 均可识别。
+        </div>
+        <textarea class="inp" id="excelTextarea" style="height:220px;resize:vertical;font-size:11px;font-family:var(--font-mono);white-space:pre" placeholder="在此粘贴从 Excel 复制的内容（Ctrl+V）..."></textarea>
+        <div id="excelPreview" style="margin-top:10px;font-size:11px;color:var(--text2)"></div>
+      </div>
+
+      <!-- JSON Tab -->
+      <div id="pane-json" style="display:none">
+        <div style="font-size:11.5px;color:var(--text2);margin-bottom:10px">粘贴之前从本系统导出的 JSON 数据：</div>
+        <textarea class="inp" id="importTextarea" style="height:260px;resize:vertical;font-size:11px;white-space:pre"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="nav-btn" onclick="closeModal('importModal')">取消</button>
+      <button class="nav-btn primary" id="importConfirmBtn" onclick="doImportExcel()">✓ 导入 Excel 数据</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast t-ok" id="toast"><span class="toast-icon">✓</span>✓ 任务已更新，图表已刷新</div>
+
+<script>
+// ============================================================
+//  STATE
+// ============================================================
+let STATE = {
+  projectName: '我的项目',
+  today: todayStr(),
+  lateThresh: 0,
+  upcomingDays: 7,
+  tasks: [],
+  selectedId: null,
+  editorSelectedId: null,
+};
+let DAY_W = 18;
+let _uid = 1;
+
+// ── EMBEDDED DATA (injected on save) ──
+const EMBEDDED_DATA = {"projectName":"我的项目","today":"2026-03-31","lateThresh":0,"upcomingDays":7,"tasks":[],"_uid":392}; /* __EMBEDDED_DATA__ */
+
+function uid() { return _uid++; }
+
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+// ============================================================
+//  DATE HELPERS
+// ============================================================
+function parseDate(s) { return s ? new Date(s + 'T00:00:00') : null; }
+function addDays(d, n) { const r = new Date(d); r.setDate(r.getDate() + n); return r; }
+function daysBetween(a, b) { return Math.round((b - a) / 86400000); }
+function dateStr(d) {
+  if (!d) return '';
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function fmtShort(s) {
+  if (!s) return '—';
+  const d = parseDate(s);
+  return `${d.getMonth()+1}/${d.getDate()}`;
+}
+function fmtFull(s) { return s || '—'; }
+
+// ============================================================
+//  WBS COMPUTATION
+// ============================================================
+function computeWBS(tasks) {
+  // Build parent-child
+  const children = {};
+  tasks.forEach(t => {
+    const p = t.pid || 0;
+    if (!children[p]) children[p] = [];
+    children[p].push(t);
+  });
+
+  function assign(pid, prefix) {
+    const kids = children[pid] || [];
+    kids.forEach((t, i) => {
+      const seq = i + 1;
+      t.wbs = prefix ? `${prefix}.${seq}` : String(seq);
+      t.level = prefix ? prefix.split('.').length : 0;
+      assign(t.id, t.wbs);
+    });
+  }
+  assign(0, '');
+}
+
+// ============================================================
+//  VISIBLE TASKS (collapsed handling)
+// ============================================================
+function getVisible(tasks) {
+  computeWBS(tasks);
+  const collapsed = new Set(tasks.filter(t => t.collapsed).map(t => t.id));
+  const hidden = new Set();
+
+  function markHidden(pid) {
+    tasks.forEach(t => {
+      if (t.pid === pid) { hidden.add(t.id); markHidden(t.id); }
+    });
+  }
+  collapsed.forEach(id => markHidden(id));
+  return tasks.filter(t => !hidden.has(t.id));
+}
+
+function hasChildren(task) {
+  return STATE.tasks.some(t => t.pid === task.id);
+}
+
+// ============================================================
+//  STATUS LOGIC
+// ============================================================
+function getStatus(task) {
+  const today = parseDate(STATE.today);
+  const planStart = parseDate(task.planStart);
+  const planEnd   = parseDate(task.planEnd);
+
+  if (!planStart || !planEnd) return 'no-date';
+  if (task.milestone) {
+    if (task.actualEnd) return 'completed';
+    if (today > planEnd) return 'late';
+    if (daysBetween(today, planStart) <= STATE.upcomingDays) return 'upcoming';
+    return 'normal';
+  }
+
+  if (task.actualEnd) {
+    return parseDate(task.actualEnd) <= planEnd ? 'completed' : 'completed-late';
+  }
+  if (task.actualStart) {
+    if (today > addDays(planEnd, STATE.lateThresh)) return 'in-progress-late';
+    return 'in-progress';
+  }
+  if (today > addDays(planEnd, STATE.lateThresh)) return 'not-started-late';
+  if (today >= planStart) return 'should-start';
+  if (daysBetween(today, planStart) <= STATE.upcomingDays) return 'upcoming';
+  return 'normal';
+}
+
+const STATUS_COLOR = {
+  'no-date':         '#4a5a7a',
+  'normal':          '#4a5a7a',
+  'upcoming':        '#f59e0b',
+  'should-start':    '#f59e0b',
+  'in-progress':     '#3b82f6',
+  'in-progress-late':'#ef4444',
+  'completed':       '#10b981',
+  'completed-late':  '#f59e0b',
+  'late':            '#ef4444',
+  'not-started-late':'#ef4444',
+};
+
+const STATUS_LABEL = {
+  'no-date':          '未设日期',
+  'normal':           '待开始',
+  'upcoming':         `⚡ 即将开工`,
+  'should-start':     '⚡ 应已开工',
+  'in-progress':      '▶ 进行中',
+  'in-progress-late': '✗ 进行中·已超期',
+  'completed':        '✓ 已完成',
+  'completed-late':   '⚠ 已完成·有延误',
+  'late':             '✗ 已滞后',
+  'not-started-late': '✗ 未开工·已超期',
+};
+
+const STATUS_SBCLS = {
+  'no-date':'sb-normal','normal':'sb-normal','upcoming':'sb-warn','should-start':'sb-warn',
+  'in-progress':'sb-progress','in-progress-late':'sb-late','completed':'sb-ok',
+  'completed-late':'sb-warn','late':'sb-late','not-started-late':'sb-late',
+};
+
+// ============================================================
+//  PROJECT EXTENT
+// ============================================================
+function getExtent() {
+  const dates = [];
+  STATE.tasks.forEach(t => {
+    if (t.planStart) dates.push(parseDate(t.planStart));
+    if (t.planEnd)   dates.push(parseDate(t.planEnd));
+    if (t.actualStart) dates.push(parseDate(t.actualStart));
+    if (t.actualEnd)   dates.push(parseDate(t.actualEnd));
+  });
+  if (!dates.length) {
+    const s = new Date(); s.setDate(1);
+    const e = addDays(s, 60);
+    return { start: s, end: e };
+  }
+  const minD = new Date(Math.min(...dates.map(d=>d.getTime())));
+  const maxD = new Date(Math.max(...dates.map(d=>d.getTime())));
+  minD.setDate(minD.getDate() - 3);
+  maxD.setDate(maxD.getDate() + 5);
+  return { start: minD, end: maxD };
+}
+
+// ============================================================
+//  RENDER EVERYTHING
+// ============================================================
+function renderAll() {
+  computeWBS(STATE.tasks);
+  renderTaskTree();
+  renderGantt();
+  updateStatusBar();
+  document.getElementById('projNameDisplay').textContent = STATE.projectName || '—';
+  document.getElementById('todayBadge').textContent = STATE.today;
+}
+
+// ── TASK TREE ──
+function renderTaskTree() {
+  const tree = document.getElementById('taskTree');
+  const visible = getVisible(STATE.tasks);
+  document.getElementById('taskCountBadge').textContent = STATE.tasks.length;
+
+  if (!visible.length) {
+    tree.innerHTML = `<div class="empty-state"><div class="empty-icon">◈</div><div class="empty-title">暂无任务</div><div class="empty-sub">点击顶部「编辑任务」添加任务和工期</div></div>`;
+    return;
+  }
+
+  tree.innerHTML = '';
+  visible.forEach((t, idx) => {
+    const div = document.createElement('div');
+    div.className = 'tr';
+    div.dataset.id = t.id;
+    div.dataset.level = t.level || 0;
+
+    const hasCh = hasChildren(t);
+    const sc = STATUS_COLOR[getStatus(t)] || '#4a5a7a';
+
+    // 计算前置任务
+    let predHtml = '';
+    if (t.predecessors && t.predecessors.length) {
+      predHtml = t.predecessors.map(p => {
+        const pt = STATE.tasks.find(x => x.id === p.id);
+        return `<span class="dep-tag pred" title="${pt ? pt.name : '未知'}">${pt ? pt.wbs : '?'}</span>`;
+      }).join('');
+    }
+
+    // 计算后续任务
+    const successors = STATE.tasks.filter(x => 
+      x.predecessors && x.predecessors.some(p => p.id === t.id)
+    );
+    let succHtml = '';
+    if (successors.length) {
+      succHtml = successors.map(s => 
+        `<span class="dep-tag succ" title="${s.name}">${s.wbs}</span>`
+      ).join('');
+    }
+
+    div.innerHTML = `
+      <div class="tr-seq">${idx+1}</div>
+      ${buildIndentLines(t.level||0)}
+      <div class="tr-expand ${hasCh ? (t.collapsed?'':'open') : 'leaf'}" onclick="toggleCollapse(event,${t.id})">▶</div>
+      <div class="tn" title="${t.name}">${t.milestone?'◆ ':''}${t.name||'(未命名)'}</div>
+      <div class="status-pill" style="background:${sc};box-shadow:0 0 4px ${sc}66" title="${STATUS_LABEL[getStatus(t)]||''}"></div>
+      <div class="tr-pred">${predHtml || '<span style="color:var(--text3);font-size:9px">—</span>'}</div>
+      <div class="tr-succ">${succHtml || '<span style="color:var(--text3);font-size:9px">—</span>'}</div>
+    `;
+
+    div.onclick = (e) => { if (!e.target.classList.contains('tr-expand')) selectTask(t.id); };
+    if (t.id === STATE.selectedId) div.classList.add('selected');
+    tree.appendChild(div);
+  });
+}
+
+function buildIndentLines(level) {
+  if (level === 0) return '';
+  let html = '<div class="tr-lines">';
+  for (let i = 0; i < level; i++) {
+    html += `<div class="vline ${i===level-1?'last':''}"></div>`;
+  }
+  html += '</div>';
+  return html;
+}
+
+function toggleCollapse(e, id) {
+  e.stopPropagation();
+  const t = STATE.tasks.find(t=>t.id===id);
+  if (t) { t.collapsed = !t.collapsed; renderAll(); }
+}
+
+// ── GANTT ──
+function renderGantt() {
+  const visible = getVisible(STATE.tasks);
+  const { start, end } = getExtent();
+  const totalDays = daysBetween(start, end) + 1;
+  const W = totalDays * DAY_W;
+  const H = visible.length * 38;
+
+  // Time header
+  buildTimeHeader(start, totalDays);
+
+  const inner = document.getElementById('chartInner');
+  inner.style.width = W + 'px';
+  inner.style.minHeight = H + 'px';
+  inner.innerHTML = '';
+
+  // Grid + today line
+  for (let d = 0; d < totalDays; d++) {
+    const dt = addDays(start, d);
+    const isM = dt.getDate() === 1;
+    const isW = dt.getDay() === 1;
+    if (isM || isW || d === 0) {
+      const gl = document.createElement('div');
+      gl.className = 'gl ' + (isM ? 'month' : 'week');
+      gl.style.left = (d * DAY_W) + 'px';
+      inner.appendChild(gl);
+    }
+  }
+
+  const todayOffset = daysBetween(start, parseDate(STATE.today));
+  if (todayOffset >= 0 && todayOffset < totalDays) {
+    const tl = document.createElement('div');
+    tl.className = 'gl today';
+    tl.style.left = (todayOffset * DAY_W) + 'px';
+    const tlabel = document.createElement('div');
+    tlabel.className = 'today-label';
+    tlabel.textContent = '今日';
+    tl.appendChild(tlabel);
+    inner.appendChild(tl);
+  }
+
+  // Task bars
+  visible.forEach((t, idx) => {
+    const row = document.createElement('div');
+    row.className = 'gr';
+    row.dataset.level = t.level || 0;
+    row.style.height = '38px';
+    row.id = 'gr-' + t.id;
+    inner.appendChild(row);
+
+    if (!t.planStart || !t.planEnd) return;
+
+    const ps = parseDate(t.planStart);
+    const pe = parseDate(t.planEnd);
+    const pOff = daysBetween(start, ps);
+    const dur  = Math.max(daysBetween(ps, pe), 0);
+
+    if (t.milestone) {
+      const d = document.createElement('div');
+      d.className = 'milestone-diamond';
+      d.style.left  = (pOff * DAY_W + DAY_W/2 - 7) + 'px';
+      d.style.top   = '12px';
+      d.title = t.name;
+      d.onclick = () => selectTask(t.id);
+      addGanttTooltip(d, t, start);
+      row.appendChild(d);
+      return;
+    }
+
+    // Planned bar
+    const bar = document.createElement('div');
+    bar.id = 'bar-' + t.id;
+    const lvl = t.level || 0;
+    bar.className = 'bar ' + (lvl === 0 ? 'bar-l0' : hasChildren(t) ? 'bar-group' : 'bar-plan');
+    bar.style.left   = (pOff * DAY_W) + 'px';
+    bar.style.width  = (Math.max(dur, 0.5) * DAY_W) + 'px';
+    bar.style.top    = lvl === 0 ? '10px' : (hasChildren(t) ? '11px' : '8px');
+
+    const fill = document.createElement('div');
+    fill.className = 'bar-progress';
+    fill.id = 'fill-' + t.id;
+    fill.style.width = computeProgress(t) + '%';
+    bar.appendChild(fill);
+    bar.onclick = () => selectTask(t.id);
+    addGanttTooltip(bar, t, start);
+    row.appendChild(bar);
+
+    // Actual bar
+    if (t.actualStart) {
+      const as = parseDate(t.actualStart);
+      const ae = t.actualEnd ? parseDate(t.actualEnd) : parseDate(STATE.today);
+      const aOff = daysBetween(start, as);
+      const aDur = Math.max(daysBetween(as, ae), 0.5);
+      const st = getStatus(t);
+      const cls = (t.actualEnd ? (parseDate(t.actualEnd) <= pe ? 'ok' : 'late') : (ae <= pe ? 'partial' : 'late'));
+
+      const abar = document.createElement('div');
+      abar.className = 'actual-bar ' + cls;
+      abar.id = 'abar-' + t.id;
+      abar.style.left  = (aOff * DAY_W) + 'px';
+      abar.style.width = (aDur * DAY_W) + 'px';
+      row.appendChild(abar);
+    }
+  });
+
+  // Draw dependency arrows as SVG overlay
+  drawDependencyLines(visible, start, W, H);
+  renderProgressFrontline(visible, start, totalDays);
+}
+
+function drawDependencyLines(visible, chartStart, W, H) {
+  const inner = document.getElementById('chartInner');
+  // Remove old svg
+  const old = inner.querySelector('.dep-svg');
+  if (old) old.remove();
+
+  const hasDeps = visible.some(t => t.predecessors && t.predecessors.length);
+  if (!hasDeps) return;
+
+  const ROW_H = 38;
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'dep-svg');
+  svg.style.cssText = 'position:absolute;top:0;left:0;pointer-events:none;overflow:visible;';
+  svg.setAttribute('width', W);
+  svg.setAttribute('height', H);
+
+  // Build rowIndex map: id -> visible index
+  const idxMap = {};
+  visible.forEach((t, i) => { idxMap[t.id] = i; });
+
+  visible.forEach(t => {
+    if (!t.predecessors || !t.predecessors.length) return;
+    t.predecessors.forEach(pred => {
+      const fromTask = visible.find(x => x.id === pred.id);
+      if (!fromTask || !fromTask.planEnd || !t.planStart) return;
+
+      const fromIdx = idxMap[fromTask.id];
+      const toIdx   = idxMap[t.id];
+      if (fromIdx === undefined || toIdx === undefined) return;
+
+      const fromEnd  = daysBetween(chartStart, parseDate(fromTask.planEnd));
+      const toStart  = daysBetween(chartStart, parseDate(t.planStart));
+
+      const x1 = fromEnd * DAY_W;
+      const y1 = fromIdx * ROW_H + ROW_H / 2;
+      const x2 = toStart * DAY_W;
+      const y2 = toIdx   * ROW_H + ROW_H / 2;
+
+      // Draw L-shaped arrow
+      const mx = x1 + Math.max((x2 - x1) / 2, 8);
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', `M${x1},${y1} H${mx} V${y2} H${x2}`);
+      path.setAttribute('fill', 'none');
+      path.setAttribute('stroke', 'rgba(245,158,11,0.55)');
+      path.setAttribute('stroke-width', '1.5');
+      path.setAttribute('stroke-dasharray', '4,3');
+      path.setAttribute('marker-end', 'url(#arr)');
+      svg.appendChild(path);
+    });
+  });
+
+  // Arrow marker
+  const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+  const marker = document.createElementNS('http://www.w3.org/2000/svg', 'marker');
+  marker.setAttribute('id', 'arr');
+  marker.setAttribute('markerWidth', '6');
+  marker.setAttribute('markerHeight', '6');
+  marker.setAttribute('refX', '5');
+  marker.setAttribute('refY', '3');
+  marker.setAttribute('orient', 'auto');
+  const arrowPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  arrowPath.setAttribute('d', 'M0,0 L0,6 L6,3 z');
+  arrowPath.setAttribute('fill', 'rgba(245,158,11,0.8)');
+  marker.appendChild(arrowPath);
+  defs.appendChild(marker);
+  svg.insertBefore(defs, svg.firstChild);
+
+  inner.appendChild(svg);
+}
+
+function computeProgress(t) {
+  if (!t.actualStart || !t.planStart || !t.planEnd) return 0;
+  if (t.actualEnd) {
+    const total = daysBetween(parseDate(t.planStart), parseDate(t.planEnd)) || 1;
+    const done  = daysBetween(parseDate(t.planStart), parseDate(t.actualEnd));
+    return Math.max(0, Math.min(100, (done / total) * 100));
+  }
+  const total = daysBetween(parseDate(t.planStart), parseDate(t.planEnd)) || 1;
+  const done  = daysBetween(parseDate(t.planStart), parseDate(STATE.today));
+  return Math.max(0, Math.min(95, (done / total) * 100));
+}
+
+function buildTimeHeader(start, totalDays) {
+  const mRow = document.getElementById('monthsRow');
+  const wRow = document.getElementById('weeksRow');
+  mRow.innerHTML = '';
+  wRow.innerHTML = '';
+
+  // Months
+  let mStart = 0, lastKey = null;
+  const monthSpans = [];
+  for (let d = 0; d <= totalDays; d++) {
+    const dt = addDays(start, d);
+    const key = `${dt.getFullYear()}-${dt.getMonth()}`;
+    if (key !== lastKey) {
+      if (lastKey !== null) monthSpans.push({ key: lastKey, days: d - mStart, startOff: mStart });
+      mStart = d; lastKey = key;
+    }
+  }
+  if (lastKey) monthSpans.push({ key: lastKey, days: totalDays - mStart, startOff: mStart });
+
+  monthSpans.forEach(ms => {
+    const dt = addDays(start, ms.startOff);
+    const el = document.createElement('div');
+    el.className = 'month-cell';
+    el.style.width = (ms.days * DAY_W) + 'px';
+    el.textContent = `${dt.getFullYear()}年${dt.getMonth()+1}月`;
+    mRow.appendChild(el);
+  });
+
+  // Weeks
+  let d = 0;
+  while (d < totalDays) {
+    const dt = addDays(start, d);
+    const el = document.createElement('div');
+    el.className = 'week-cell';
+    const rem = Math.min(7, totalDays - d);
+    el.style.width = (rem * DAY_W) + 'px';
+    const todayOff = daysBetween(start, parseDate(STATE.today));
+    if (todayOff >= d && todayOff < d + 7) el.classList.add('today-week');
+    el.textContent = `${dt.getMonth()+1}/${dt.getDate()}`;
+    wRow.appendChild(el);
+    d += 7;
+  }
+}
+
+// ── GANTT TOOLTIP ──
+const gtip = document.getElementById('gtip');
+function addGanttTooltip(el, t, chartStart) {
+  el.addEventListener('mouseenter', e => {
+    const st = getStatus(t);
+    const dur = (t.planStart && t.planEnd) ? daysBetween(parseDate(t.planStart), parseDate(t.planEnd)) : 0;
+    gtip.innerHTML = `
+      <div class="gtip-name">${t.name || '(未命名)'}</div>
+      <div class="gtip-row"><span>WBS</span><span>${t.wbs||'—'}</span></div>
+      <div class="gtip-row"><span>计划开始</span><span>${fmtFull(t.planStart)}</span></div>
+      <div class="gtip-row"><span>计划完成</span><span>${fmtFull(t.planEnd)}</span></div>
+      <div class="gtip-row"><span>工期</span><span>${dur} 天</span></div>
+      ${t.actualStart ? `<div class="gtip-row"><span>实际开始</span><span>${t.actualStart}</span></div>` : ''}
+      ${t.actualEnd   ? `<div class="gtip-row"><span>实际完成</span><span>${t.actualEnd}</span></div>`   : ''}
+      <div class="gtip-row"><span>状态</span><span style="color:${STATUS_COLOR[st]}">${STATUS_LABEL[st]||''}</span></div>
+    `;
+    gtip.classList.add('vis');
+    moveGtip(e);
+  });
+  el.addEventListener('mousemove', moveGtip);
+  el.addEventListener('mouseleave', () => gtip.classList.remove('vis'));
+}
+function moveGtip(e) {
+  let x = e.clientX + 14, y = e.clientY - 8;
+  if (x + 260 > window.innerWidth) x = e.clientX - 264;
+  gtip.style.left = x + 'px';
+  gtip.style.top  = y + 'px';
+}
+
+// ── SELECT TASK ──
+function selectTask(id) {
+  STATE.selectedId = id;
+  // Highlight tree row
+  document.querySelectorAll('.tr').forEach(r => r.classList.remove('selected'));
+  document.querySelector(`.tr[data-id="${id}"]`)?.classList.add('selected');
+
+  const t = STATE.tasks.find(t => t.id === id);
+  if (!t) return;
+
+  const panel = document.getElementById('detailPanel');
+  panel.classList.add('open');
+  renderDetailPanel(t);
+
+  // Scroll gantt bar into view
+  const bar = document.getElementById('bar-' + id) || document.getElementById('gr-' + id);
+  bar?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+}
+
+function closeDetail() {
+  document.getElementById('detailPanel').classList.remove('open');
+  document.querySelectorAll('.tr').forEach(r => r.classList.remove('selected'));
+  STATE.selectedId = null;
+}
+
+function renderDetailPanel(t) {
+  const st = getStatus(t);
+  const dur = (t.planStart && t.planEnd) ? daysBetween(parseDate(t.planStart), parseDate(t.planEnd)) : '—';
+
+  // Predecessors
+  let predHtml = '';
+  if (t.predecessors && t.predecessors.length) {
+    const items = t.predecessors.map(p => {
+      const pt = STATE.tasks.find(x => x.id === p.id);
+      const lagStr = p.lag ? ' ' + (p.lag > 0 ? '+' : '') + p.lag + '天' : '';
+      return '<div class="d-field"><div style="display:flex;align-items:center;gap:6px;font-size:11.5px">' +
+        '<span style="background:rgba(6,182,212,.12);color:var(--cyan);border:1px solid rgba(6,182,212,.25);border-radius:3px;padding:1px 6px;font-family:var(--font-mono);font-size:10px">' + (pt?pt.wbs:'?') + '</span>' +
+        '<span style="color:var(--text)">' + (pt?pt.name:'未知任务') + '</span>' +
+        '<span style="color:var(--text2);font-size:10px">' + p.type + lagStr + '</span>' +
+        '</div></div>';
+    }).join('');
+    predHtml = '<div class="d-sec"><div class="d-sec-title">前置任务</div>' + items + '</div>';
+  }
+
+  // Successors
+  const succs = STATE.tasks.filter(x => x.predecessors && x.predecessors.some(p => p.id === t.id));
+  let succHtml = '';
+  if (succs.length) {
+    const items = succs.map(s => {
+      const rel = s.predecessors.find(p => p.id === t.id);
+      const lagStr = rel && rel.lag ? ' ' + (rel.lag > 0 ? '+' : '') + rel.lag + '天' : '';
+      return '<div class="d-field"><div style="display:flex;align-items:center;gap:6px;font-size:11.5px">' +
+        '<span style="background:rgba(16,185,129,.12);color:var(--green);border:1px solid rgba(16,185,129,.25);border-radius:3px;padding:1px 6px;font-family:var(--font-mono);font-size:10px">' + s.wbs + '</span>' +
+        '<span style="color:var(--text)">' + s.name + '</span>' +
+        '<span style="color:var(--text2);font-size:10px">' + (rel?rel.type:'FS') + lagStr + '</span>' +
+        '</div></div>';
+    }).join('');
+    succHtml = '<div class="d-sec"><div class="d-sec-title">后续任务</div>' + items + '</div>';
+  }
+
+  const body = document.getElementById('detailBody');
+  body.innerHTML = '';
+
+  const nameDiv = document.createElement('div');
+  nameDiv.className = 'd-name';
+  nameDiv.textContent = (t.milestone ? '◆ ' : '') + (t.name || '(未命名)');
+  body.appendChild(nameDiv);
+
+  const badge = document.createElement('div');
+  badge.className = 'status-badge ' + (STATUS_SBCLS[st]||'sb-normal');
+  badge.textContent = STATUS_LABEL[st]||'—';
+  body.appendChild(badge);
+
+  const infoSec = document.createElement('div');
+  infoSec.className = 'd-sec';
+  infoSec.innerHTML = '<div class="d-sec-title">基本信息</div>' +
+    '<div class="d-field"><div class="d-label">WBS 编号</div><div class="d-val">' + (t.wbs||'—') + '</div></div>' +
+    '<div class="d-field"><div class="d-label">层级</div><div class="d-val">第 ' + ((t.level||0)+1) + ' 级</div></div>' +
+    '<div class="d-field"><div class="d-label">计划开始</div><div class="d-val">' + fmtFull(t.planStart) + '</div></div>' +
+    '<div class="d-field"><div class="d-label">计划完成</div><div class="d-val">' + fmtFull(t.planEnd) + '</div></div>' +
+    '<div class="d-field"><div class="d-label">计划工期</div><div class="d-val">' + dur + ' 天</div></div>';
+  body.appendChild(infoSec);
+
+  if (predHtml) { const d = document.createElement('div'); d.innerHTML = predHtml; body.appendChild(d.firstChild); }
+  if (succHtml) { const d = document.createElement('div'); d.innerHTML = succHtml; body.appendChild(d.firstChild); }
+
+  const actualSec = document.createElement('div');
+  actualSec.className = 'd-sec';
+  actualSec.innerHTML = '<div class="d-sec-title">实际进度录入</div>';
+  const asDiv = document.createElement('div'); asDiv.className = 'd-field';
+  asDiv.innerHTML = '<div class="d-label">实际开始日期</div>';
+  const asInp = document.createElement('input'); asInp.className = 'inp'; asInp.type = 'date'; asInp.id = 'dp-as'; asInp.value = t.actualStart||'';
+  asDiv.appendChild(asInp); actualSec.appendChild(asDiv);
+  const aeDiv = document.createElement('div'); aeDiv.className = 'd-field';
+  aeDiv.innerHTML = '<div class="d-label">实际完成日期</div>';
+  const aeInp = document.createElement('input'); aeInp.className = 'inp'; aeInp.type = 'date'; aeInp.id = 'dp-ae'; aeInp.value = t.actualEnd||'';
+  aeDiv.appendChild(aeInp); actualSec.appendChild(aeDiv);
+  const saveBtn = document.createElement('button'); saveBtn.className = 'save-btn'; saveBtn.textContent = '💾 保存实际进度';
+  saveBtn.addEventListener('click', () => saveActual(t.id));
+  actualSec.appendChild(saveBtn);
+  body.appendChild(actualSec);
+
+  const stSec = document.createElement('div'); stSec.className = 'd-sec';
+  stSec.innerHTML = '<div class="d-sec-title">状态说明</div><div style="font-size:11px;color:var(--text2);line-height:1.8">' + getStatusExplanation(t) + '</div>';
+  body.appendChild(stSec);
+}
+
+function liveUpdateDetail(id) {/* Could do live preview */ }
+
+function getStatusExplanation(t) {
+  const st = getStatus(t);
+  const today = STATE.today;
+  const explanations = {
+    'no-date':          '任务尚未设置计划日期，请在编辑器中填写开始和完成时间。',
+    'normal':           `计划开始日期 ${t.planStart} 尚未到达，任务正常待启动。`,
+    'upcoming':         `⚡ 计划开始日期 ${t.planStart} 将在 ${STATE.upcomingDays} 天内到达，请做好开工准备！`,
+    'should-start':     `⚡ 计划开始日期 ${t.planStart} 已到达（今日 ${today}），任务应已开工，请录入实际开始日期！`,
+    'in-progress':      `任务正在进行中，计划完成日期 ${t.planEnd}，请按时推进。`,
+    'in-progress-late': `⚠ 任务进行中，但已超过计划完成日期 ${t.planEnd}（今日 ${today}），存在延误！`,
+    'completed':        `✓ 任务已在计划期内完成（实际完成：${t.actualEnd}）。`,
+    'completed-late':   `任务已完成，但实际完成日期 ${t.actualEnd} 晚于计划完成日期 ${t.planEnd}。`,
+    'late':             `✗ 里程碑已超过计划日期 ${t.planEnd}，尚未标记完成！`,
+    'not-started-late': `✗ 严重！计划完成日期 ${t.planEnd} 已过，但任务未录入任何实际开始数据！`,
+  };
+  return explanations[st] || '请录入实际数据以判断状态。';
+}
+
+function saveActual(id) {
+  const t = STATE.tasks.find(t => t.id === id);
+  if (!t) return;
+  t.actualStart = document.getElementById('dp-as')?.value || null;
+  t.actualEnd   = document.getElementById('dp-ae')?.value || null;
+  renderAll();
+  selectTask(id);
+  showToast('✓ 实际进度已保存', 'ok');
+}
+
+// ============================================================
+//  STATUS BAR
+// ============================================================
+function updateStatusBar() {
+  const realTasks = STATE.tasks.filter(t => !hasChildren(t));
+  let counts = { normal:0, upcoming:0, inProgress:0, late:0, done:0 };
+  realTasks.forEach(t => {
+    const s = getStatus(t);
+    if (s === 'completed' || s === 'completed-late') counts.done++;
+    else if (s === 'in-progress') counts.inProgress++;
+    else if (s === 'upcoming' || s === 'should-start') counts.upcoming++;
+    else if (s.includes('late') || s === 'not-started-late') counts.late++;
+    else counts.normal++;
+  });
+
+  document.getElementById('statusbar').innerHTML = `
+    <div class="sb-item"><span class="sb-num g">${realTasks.length}</span> 总任务</div>
+    <div class="sb-item"><span class="sb-num c">${counts.done}</span> 已完成</div>
+    <div class="sb-item"><span class="sb-num b">${counts.inProgress}</span> 进行中</div>
+    <div class="sb-item"><span class="sb-num y">${counts.upcoming}</span> 即将/应开工</div>
+    <div class="sb-item"><span class="sb-num r">${counts.late}</span> 延误</div>
+    <div class="sb-item"><span class="sb-num g">${counts.normal}</span> 未开始</div>
+    <div style="margin-left:auto;font-size:10.5px;color:var(--text2)">预警阈值: 超期 >${STATE.lateThresh}天 | 即将开工: ${STATE.upcomingDays}天内</div>
+  `;
+}
+
+// ============================================================
+//  EDITOR
+// ============================================================
+let editorTasks = [];
+
+function openEditor() {
+  editorTasks = JSON.parse(JSON.stringify(STATE.tasks));
+  computeWBS(editorTasks);
+  buildEditorTable();
+  document.getElementById('editorModal').classList.add('show');
+}
+
+function buildEditorTable() {
+  const wrap = document.getElementById('editorTableWrap');
+  wrap.innerHTML = '';
+
+  if (!editorTasks.length) {
+    wrap.innerHTML = `<div style="text-align:center;padding:40px;color:var(--text2)">暂无任务，点击「添加一级任务」开始</div>`;
+    return;
+  }
+
+  computeWBS(editorTasks);
+
+  const table = document.createElement('table');
+  table.className = 'te-table';
+  table.innerHTML = `<thead><tr>
+    <th style="width:32px">#</th>
+    <th style="width:70px">WBS</th>
+    <th>任务名称</th>
+    <th style="width:110px">计划开始</th>
+    <th style="width:110px">计划完成</th>
+    <th style="width:90px">计划工期(天)</th>
+    <th style="width:80px">类型</th>
+    <th style="width:70px">操作</th>
+  </tr></thead>`;
+
+  const tbody = document.createElement('tbody');
+  editorTasks.forEach((t, idx) => {
+    const lvl = t.level || 0;
+    const tr = document.createElement('tr');
+    tr.dataset.id = t.id;
+    if (t.id === STATE.editorSelectedId) tr.style.background = 'rgba(59,130,246,.1)';
+    tr.addEventListener('click', (e) => {
+      if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'LABEL') editorSelectRow(t.id);
+    });
+
+    // #
+    const tdNum = document.createElement('td');
+    tdNum.style.cssText = 'text-align:center;color:var(--text2);font-size:10px;font-family:var(--font-mono)';
+    tdNum.textContent = idx + 1;
+    tr.appendChild(tdNum);
+
+    // WBS
+    const tdWbs = document.createElement('td');
+    const wbsSpan = document.createElement('span');
+    wbsSpan.className = 'wbs-badge';
+    wbsSpan.textContent = t.wbs || '';
+    tdWbs.appendChild(wbsSpan);
+    tr.appendChild(tdWbs);
+
+    // 任务名称
+    const tdName = document.createElement('td');
+    const nameDiv = document.createElement('div');
+    nameDiv.style.cssText = 'display:flex;align-items:center;gap:2px';
+    for (let i = 0; i < lvl; i++) {
+      const pip = document.createElement('span');
+      pip.className = 'indent-pip';
+      pip.style.opacity = String(0.4 + lvl * 0.15);
+      nameDiv.appendChild(pip);
+    }
+    const nameInp = document.createElement('input');
+    nameInp.className = 'te-inp';
+    nameInp.type = 'text';
+    nameInp.value = t.name || '';
+    nameInp.placeholder = '任务名称';
+    nameInp.addEventListener('focus', () => editorSelectRow(t.id));
+    nameInp.addEventListener('input', () => { t.name = nameInp.value; });
+    nameDiv.appendChild(nameInp);
+    tdName.appendChild(nameDiv);
+    tr.appendChild(tdName);
+
+    // 计划开始
+    const tdStart = document.createElement('td');
+    const startInp = document.createElement('input');
+    startInp.className = 'te-inp';
+    startInp.type = 'date';
+    startInp.value = t.planStart || '';
+    startInp.addEventListener('focus', () => editorSelectRow(t.id));
+    startInp.addEventListener('change', () => {
+      t.planStart = startInp.value;
+      if (t.planStart && durInp.value) {
+        t.planEnd = dateStr(addDays(parseDate(t.planStart), parseInt(durInp.value)));
+        endInp.value = t.planEnd;
+      } else if (t.planStart && t.planEnd) {
+        const d = daysBetween(parseDate(t.planStart), parseDate(t.planEnd));
+        durInp.value = d >= 0 ? d : '';
+      }
+    });
+    tdStart.appendChild(startInp);
+    tr.appendChild(tdStart);
+
+    // 计划完成
+    const tdEnd = document.createElement('td');
+    const endInp = document.createElement('input');
+    endInp.className = 'te-inp';
+    endInp.type = 'date';
+    endInp.value = t.planEnd || '';
+    endInp.addEventListener('focus', () => editorSelectRow(t.id));
+    endInp.addEventListener('change', () => {
+      t.planEnd = endInp.value;
+      if (t.planStart && t.planEnd) {
+        const d = daysBetween(parseDate(t.planStart), parseDate(t.planEnd));
+        durInp.value = d >= 0 ? d : '';
+      }
+    });
+    tdEnd.appendChild(endInp);
+    tr.appendChild(tdEnd);
+
+    // 计划工期
+    const tdDur = document.createElement('td');
+    const durInp = document.createElement('input');
+    durInp.className = 'te-inp';
+    durInp.type = 'number';
+    durInp.min = '1';
+    durInp.placeholder = '天数';
+    durInp.value = getDuration(t);
+    durInp.addEventListener('focus', () => editorSelectRow(t.id));
+    durInp.addEventListener('change', () => {
+      const days = parseInt(durInp.value);
+      if (t.planStart && days > 0) {
+        t.planEnd = dateStr(addDays(parseDate(t.planStart), days));
+        endInp.value = t.planEnd;
+      }
+    });
+    tdDur.appendChild(durInp);
+    tr.appendChild(tdDur);
+
+    // 类型（里程碑）
+    const tdType = document.createElement('td');
+    tdType.style.textAlign = 'center';
+    const typeLabel = document.createElement('label');
+    typeLabel.style.cssText = 'display:flex;align-items:center;gap:4px;justify-content:center;cursor:pointer;font-size:11px;color:var(--text2)';
+    const mileCb = document.createElement('input');
+    mileCb.type = 'checkbox';
+    mileCb.checked = !!t.milestone;
+    mileCb.addEventListener('change', () => { t.milestone = mileCb.checked; });
+    typeLabel.appendChild(mileCb);
+    typeLabel.appendChild(document.createTextNode(' 里程碑'));
+    tdType.appendChild(typeLabel);
+    tr.appendChild(tdType);
+
+    // 操作
+    const tdOp = document.createElement('td');
+    const opDiv = document.createElement('div');
+    opDiv.style.cssText = 'display:flex;gap:2px;align-items:center;justify-content:center';
+    const delBtn = document.createElement('button');
+    delBtn.className = 'del-row-btn';
+    delBtn.title = '删除';
+    delBtn.textContent = '✕';
+    delBtn.addEventListener('click', () => editorDeleteRow(t.id));
+    const addChildBtn = document.createElement('button');
+    addChildBtn.className = 'add-row-btn';
+    addChildBtn.title = '添加子任务';
+    addChildBtn.style.cssText = 'padding:2px 6px';
+    addChildBtn.textContent = '+子';
+    addChildBtn.addEventListener('click', () => editorAddChild(t.id));
+    opDiv.appendChild(delBtn);
+    opDiv.appendChild(addChildBtn);
+    tdOp.appendChild(opDiv);
+    tr.appendChild(tdOp);
+
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+  wrap.appendChild(table);
+}
+
+function getDuration(t) {
+  if (!t.planStart || !t.planEnd) return '';
+  return daysBetween(parseDate(t.planStart), parseDate(t.planEnd));
+}
+function editorAutoEnd(idx) {}
+function editorSetEnd(idx, days) {}
+function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function editorSelectRow(id) {
+  STATE.editorSelectedId = id;
+}
+
+function editorDeleteRow(id) {
+  // Remove task and all descendants
+  const toRemove = new Set();
+  function collect(pid) { editorTasks.forEach(t => { if (t.pid === pid) { toRemove.add(t.id); collect(t.id); } }); }
+  toRemove.add(id);
+  collect(id);
+  editorTasks = editorTasks.filter(t => !toRemove.has(t.id));
+  computeWBS(editorTasks);
+  buildEditorTable();
+}
+
+function addTask(type) {
+  const newTask = { id: uid(), pid: null, name: '', planStart: '', planEnd: '', milestone: false, actualStart: null, actualEnd: null, collapsed: false };
+
+  if (type === 'sub' && STATE.editorSelectedId) {
+    newTask.pid = STATE.editorSelectedId;
+  }
+
+  // Insert after selected or at end
+  const selIdx = STATE.editorSelectedId ? editorTasks.findIndex(t => t.id === STATE.editorSelectedId) : -1;
+  if (selIdx >= 0 && type !== 'sub') {
+    editorTasks.splice(selIdx + 1, 0, newTask);
+  } else {
+    editorTasks.push(newTask);
+  }
+
+  STATE.editorSelectedId = newTask.id;
+  computeWBS(editorTasks);
+  buildEditorTable();
+
+  // Focus name input of new row
+  setTimeout(() => {
+    const row = document.querySelector(`tr[data-id="${newTask.id}"] input[type=text]`);
+    row?.focus();
+  }, 50);
+}
+
+function editorAddChild(pid) {
+  STATE.editorSelectedId = pid;
+  addTask('sub');
+}
+
+function addMilestone() {
+  const newTask = { id: uid(), pid: STATE.editorSelectedId || null, name: '里程碑', planStart: '', planEnd: '', milestone: true, actualStart: null, actualEnd: null, collapsed: false };
+  const selIdx = STATE.editorSelectedId ? editorTasks.findIndex(t => t.id === STATE.editorSelectedId) : -1;
+  if (selIdx >= 0) editorTasks.splice(selIdx + 1, 0, newTask);
+  else editorTasks.push(newTask);
+  STATE.editorSelectedId = newTask.id;
+  computeWBS(editorTasks);
+  buildEditorTable();
+}
+
+function applyEditor() {
+  STATE.tasks = editorTasks;
+  computeWBS(STATE.tasks);
+  renderAll();
+  closeModal('editorModal');
+  showToast('✓ 任务已更新，图表已刷新', 'ok');
+}
+
+// ============================================================
+//  PROJECT SETTINGS
+// ============================================================
+function setProjectDates() {
+  document.getElementById('s-projName').value = STATE.projectName;
+  document.getElementById('s-today').value = STATE.today;
+  document.getElementById('s-lateThresh').value = STATE.lateThresh;
+  document.getElementById('s-upcomingDays').value = STATE.upcomingDays;
+  document.getElementById('settingsModal').classList.add('show');
+}
+function saveSettings() {
+  STATE.projectName = document.getElementById('s-projName').value || '我的项目';
+  STATE.today = document.getElementById('s-today').value || todayStr();
+  STATE.lateThresh = parseInt(document.getElementById('s-lateThresh').value) || 0;
+  STATE.upcomingDays = parseInt(document.getElementById('s-upcomingDays').value) || 7;
+  closeModal('settingsModal');
+  renderAll();
+  showToast('✓ 项目设置已保存', 'ok');
+}
+
+// ============================================================
+//  REPORTS
+// ============================================================
+function showReport(type) {
+  const modal = document.getElementById('reportModal');
+  const body  = document.getElementById('reportBody');
+  const title = document.getElementById('reportTitle');
+  const today = parseDate(STATE.today);
+  const realTasks = STATE.tasks.filter(t => !hasChildren(t));
+
+  if (type === 'delay') {
+    title.textContent = '⚠ 滞后预警报表';
+    body.innerHTML = buildDelayReport(realTasks, today);
+  } else if (type === 'upcoming') {
+    title.textContent = '🔔 即将开工预警报表';
+    body.innerHTML = buildUpcomingReport(realTasks, today);
+  } else {
+    title.textContent = '📊 综合进度报告';
+    body.innerHTML = buildFullReport(realTasks, today);
+  }
+
+  modal.classList.add('show');
+}
+
+// Get the level-1 ancestor name (Section) of a task
+function getSection(task) {
+  let t = task;
+  let section = null;
+  while (t) {
+    if (t.level === 1) { section = t; break; }
+    if (t.level === 0) break;
+    t = STATE.tasks.find(x => x.id === t.pid) || null;
+  }
+  return section ? section.name : '—';
+}
+
+function buildDelayReport(tasks, today) {
+  // Categories: 1. Not started but should have (planEnd passed), 2. In progress but overdue, 3. Completed late
+  const cat1 = tasks.filter(t => {
+    const s = getStatus(t);
+    return s === 'not-started-late';
+  });
+  const cat2 = tasks.filter(t => {
+    const s = getStatus(t);
+    return s === 'in-progress-late';
+  });
+  const cat3 = tasks.filter(t => {
+    const s = getStatus(t);
+    return s === 'completed-late';
+  });
+  const cat4 = tasks.filter(t => {
+    const s = getStatus(t);
+    return s === 'late'; // milestone
+  });
+
+  const allLate = [...cat1, ...cat2, ...cat4];
+  const totalLate = allLate.length;
+
+  function taskRow(t, showDays) {
+    const planEnd = parseDate(t.planEnd);
+    const overDays = planEnd ? daysBetween(planEnd, today) : 0;
+    const st = getStatus(t);
+    const sec = getSection(t);
+    return `<tr>
+      <td><span style="font-size:11px;color:var(--cyan)">${sec}</span></td>
+      <td>${t.name||'(未命名)'}</td>
+      <td class="mono">${fmtFull(t.planStart)}</td>
+      <td class="mono">${fmtFull(t.planEnd)}</td>
+      <td class="mono">${t.actualStart||'—'}</td>
+      <td><span class="days-badge db-red">+${overDays} 天</span></td>
+      <td><span style="color:${STATUS_COLOR[st]};font-size:11px">${STATUS_LABEL[st]||'—'}</span></td>
+    </tr>`;
+  }
+
+  function completedRow(t) {
+    const planEnd = parseDate(t.planEnd);
+    const actualEnd = parseDate(t.actualEnd);
+    const overDays = daysBetween(planEnd, actualEnd);
+    const sec = getSection(t);
+    return `<tr>
+      <td><span style="font-size:11px;color:var(--cyan)">${sec}</span></td>
+      <td>${t.name||'(未命名)'}</td>
+      <td class="mono">${fmtFull(t.planEnd)}</td>
+      <td class="mono">${fmtFull(t.actualEnd)}</td>
+      <td><span class="days-badge db-amber">+${overDays} 天</span></td>
+      <td>已完成·有延误</td>
+    </tr>`;
+  }
+
+  return `
+    <div style="display:flex;gap:16px;margin-bottom:20px;flex-wrap:wrap">
+      <div style="background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.2);border-radius:7px;padding:14px 20px;min-width:140px;text-align:center">
+        <div style="font-size:28px;font-weight:700;color:var(--red);font-family:var(--font-mono)">${totalLate}</div>
+        <div style="font-size:11px;color:var(--text2);margin-top:4px">滞后任务</div>
+      </div>
+      <div style="background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.2);border-radius:7px;padding:14px 20px;min-width:140px;text-align:center">
+        <div style="font-size:28px;font-weight:700;color:var(--amber);font-family:var(--font-mono)">${cat3.length}</div>
+        <div style="font-size:11px;color:var(--text2);margin-top:4px">延误完成</div>
+      </div>
+      <div style="background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.2);border-radius:7px;padding:14px 20px;min-width:140px;text-align:center">
+        <div style="font-size:28px;font-weight:700;color:var(--green);font-family:var(--font-mono)">${tasks.filter(t=>getStatus(t)==='completed').length}</div>
+        <div style="font-size:11px;color:var(--text2);margin-top:4px">按时完成</div>
+      </div>
+    </div>
+
+    ${cat1.length ? `
+    <div class="report-section">
+      <div class="report-section-title">🔴 未开工但已超计划完成日期 <span class="report-count rc-red">${cat1.length}</span></div>
+      <table class="report-table"><thead><tr>
+        <th>所属分区</th><th>任务名称</th><th>计划开始</th><th>计划完成</th><th>实际开始</th><th>超期天数</th><th>状态</th>
+      </tr></thead><tbody>${cat1.map(t=>taskRow(t,true)).join('')}</tbody></table>
+    </div>` : ''}
+
+    ${cat2.length ? `
+    <div class="report-section">
+      <div class="report-section-title">🟠 进行中但已超计划完成日期 <span class="report-count rc-amber">${cat2.length}</span></div>
+      <table class="report-table"><thead><tr>
+        <th>所属分区</th><th>任务名称</th><th>计划开始</th><th>计划完成</th><th>实际开始</th><th>超期天数</th><th>状态</th>
+      </tr></thead><tbody>${cat2.map(t=>taskRow(t,true)).join('')}</tbody></table>
+    </div>` : ''}
+
+    ${cat4.length ? `
+    <div class="report-section">
+      <div class="report-section-title">🔴 超期未完成的里程碑 <span class="report-count rc-red">${cat4.length}</span></div>
+      <table class="report-table"><thead><tr>
+        <th>所属分区</th><th>里程碑名称</th><th>计划开始</th><th>计划日期</th><th>实际开始</th><th>超期天数</th><th>状态</th>
+      </tr></thead><tbody>${cat4.map(t=>taskRow(t,true)).join('')}</tbody></table>
+    </div>` : ''}
+
+    ${cat3.length ? `
+    <div class="report-section">
+      <div class="report-section-title">⚠ 已完成但有延误 <span class="report-count rc-amber">${cat3.length}</span></div>
+      <table class="report-table"><thead><tr>
+        <th>所属分区</th><th>任务名称</th><th>计划完成</th><th>实际完成</th><th>延误天数</th><th>备注</th>
+      </tr></thead><tbody>${cat3.map(completedRow).join('')}</tbody></table>
+    </div>` : ''}
+
+    ${!totalLate && !cat3.length ? '<div style="text-align:center;padding:40px;color:var(--green);font-size:15px;font-weight:600">🎉 当前无滞后任务！所有进行中任务均在计划内。</div>' : ''}
+    <div class="print-hint">报告生成时间：${STATE.today} &nbsp;·&nbsp; 点击「打印」可保存为 PDF</div>
+  `;
+}
+
+function buildUpcomingReport(tasks, today) {
+  const days = STATE.upcomingDays;
+
+  // Tasks starting within upcomingDays
+  const upcoming = tasks.filter(t => {
+    if (!t.planStart) return false;
+    const ps = parseDate(t.planStart);
+    const diff = daysBetween(today, ps);
+    return diff >= 0 && diff <= days && !t.actualStart;
+  }).sort((a,b) => parseDate(a.planStart) - parseDate(b.planStart));
+
+  // Tasks that should have already started (planStart passed, no actual start)
+  const shouldStart = tasks.filter(t => {
+    const s = getStatus(t);
+    return s === 'should-start';
+  }).sort((a,b) => parseDate(a.planStart) - parseDate(b.planStart));
+
+  function upRow(t) {
+    const ps = parseDate(t.planStart);
+    const daysLeft = daysBetween(today, ps);
+    const badgeCls = daysLeft === 0 ? 'db-amber' : daysLeft <= 3 ? 'db-amber' : 'db-green';
+    const label = daysLeft === 0 ? '今日开工' : `${daysLeft} 天后`;
+    const sec = getSection(t);
+    return `<tr>
+      <td><span style="font-size:11px;color:var(--cyan)">${sec}</span></td>
+      <td>${t.milestone?'◆ ':''}${t.name||'(未命名)'}</td>
+      <td class="mono">${fmtFull(t.planStart)}</td>
+      <td class="mono">${fmtFull(t.planEnd)}</td>
+      <td class="mono">${(t.planStart&&t.planEnd)?daysBetween(parseDate(t.planStart),parseDate(t.planEnd))+'天':'—'}</td>
+      <td><span class="days-badge ${badgeCls}">${label}</span></td>
+    </tr>`;
+  }
+
+  function shouldRow(t) {
+    const ps = parseDate(t.planStart);
+    const overDays = daysBetween(ps, today);
+    const sec = getSection(t);
+    return `<tr>
+      <td><span style="font-size:11px;color:var(--cyan)">${sec}</span></td>
+      <td>${t.milestone?'◆ ':''}${t.name||'(未命名)'}</td>
+      <td class="mono">${fmtFull(t.planStart)}</td>
+      <td class="mono">${fmtFull(t.planEnd)}</td>
+      <td class="mono">${(t.planStart&&t.planEnd)?daysBetween(parseDate(t.planStart),parseDate(t.planEnd))+'天':'—'}</td>
+      <td><span class="days-badge db-red">应已开工 ${overDays} 天前</span></td>
+    </tr>`;
+  }
+
+  const thead = `<thead><tr><th>所属分区</th><th>任务名称</th><th>计划开始</th><th>计划完成</th><th>工期</th><th>状态</th></tr></thead>`;
+
+  return `
+    <div style="background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.2);border-radius:7px;padding:12px 16px;margin-bottom:20px;font-size:12px;color:var(--amber)">
+      📌 当前预警设置：提前 <b>${days}</b> 天提醒即将开工任务 &nbsp;|&nbsp; 今日：<b>${STATE.today}</b>
+    </div>
+
+    ${shouldStart.length ? `
+    <div class="report-section">
+      <div class="report-section-title">🔴 应已开工但未开始 <span class="report-count rc-red">${shouldStart.length}</span></div>
+      <table class="report-table">${thead}<tbody>${shouldStart.map(shouldRow).join('')}</tbody></table>
+    </div>` : ''}
+
+    ${upcoming.length ? `
+    <div class="report-section">
+      <div class="report-section-title">🟡 ${days} 天内即将开工 <span class="report-count rc-amber">${upcoming.length}</span></div>
+      <table class="report-table">${thead}<tbody>${upcoming.map(upRow).join('')}</tbody></table>
+    </div>` : ''}
+
+    ${!upcoming.length && !shouldStart.length ? `
+    <div style="text-align:center;padding:40px;color:var(--text2);font-size:14px">
+      <div style="font-size:32px;margin-bottom:12px">📭</div>
+      未来 ${days} 天内无即将开工的任务，也无应开工未开工的任务。
+    </div>` : ''}
+    <div class="print-hint">报告生成时间：${STATE.today} &nbsp;·&nbsp; 点击「打印」可保存为 PDF</div>
+  `;
+}
+
+function buildFullReport(tasks, today) {
+  const statGroups = {};
+  tasks.forEach(t => {
+    const s = getStatus(t);
+    if (!statGroups[s]) statGroups[s] = [];
+    statGroups[s].push(t);
+  });
+
+  const total = tasks.length;
+  const done  = (statGroups['completed']||[]).length;
+  const late  = ((statGroups['not-started-late']||[]).length + (statGroups['in-progress-late']||[]).length + (statGroups['late']||[]).length);
+  const pct   = total ? Math.round((done / total) * 100) : 0;
+
+  let allRows = tasks.map(t => {
+    const s = getStatus(t);
+    const sec = getSection(t);
+    return `<tr>
+      <td><span style="font-size:11px;color:var(--cyan)">${sec}</span></td>
+      <td>${t.milestone?'◆ ':''}${t.name||'(未命名)'}</td>
+      <td class="mono">${fmtFull(t.planStart)}</td>
+      <td class="mono">${fmtFull(t.planEnd)}</td>
+      <td class="mono">${t.actualStart||'—'}</td>
+      <td class="mono">${t.actualEnd||'—'}</td>
+      <td class="mono">${(t.planStart&&t.planEnd)?daysBetween(parseDate(t.planStart),parseDate(t.planEnd))+'天':'—'}</td>
+      <td><span style="color:${STATUS_COLOR[s]};font-size:11px">${STATUS_LABEL[s]||'—'}</span></td>
+    </tr>`;
+  }).join('');
+
+  return `
+    <div style="display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap">
+      ${[
+        {n:total, label:'总任务数', c:'#94a3b8', bg:'rgba(100,116,139,.1)', border:'rgba(100,116,139,.2)'},
+        {n:done, label:'已完成', c:'var(--green)', bg:'rgba(16,185,129,.1)', border:'rgba(16,185,129,.2)'},
+        {n:(statGroups['in-progress']||[]).length, label:'进行中', c:'var(--accent)', bg:'rgba(59,130,246,.1)', border:'rgba(59,130,246,.2)'},
+        {n:late, label:'滞后', c:'var(--red)', bg:'rgba(239,68,68,.1)', border:'rgba(239,68,68,.2)'},
+        {n:pct, label:'完成率%', c:'var(--amber)', bg:'rgba(245,158,11,.1)', border:'rgba(245,158,11,.2)'},
+      ].map(s=>`<div style="background:${s.bg};border:1px solid ${s.border};border-radius:7px;padding:14px 20px;min-width:120px;text-align:center;flex:1">
+        <div style="font-size:26px;font-weight:700;color:${s.c};font-family:var(--font-mono)">${s.n}${s.label.includes('%')?'%':''}</div>
+        <div style="font-size:11px;color:var(--text2);margin-top:4px">${s.label}</div>
+      </div>`).join('')}
+    </div>
+
+    <div class="report-section">
+      <div class="report-section-title">📋 全部任务清单 <span class="report-count rc-gray">${total}</span></div>
+      <table class="report-table">
+        <thead><tr>
+          <th>所属分区</th><th>任务名称</th><th>计划开始</th><th>计划完成</th><th>实际开始</th><th>实际完成</th><th>工期</th><th>状态</th>
+        </tr></thead>
+        <tbody>${allRows}</tbody>
+      </table>
+    </div>
+    <div class="print-hint">项目：${STATE.projectName} &nbsp;·&nbsp; 报告时间：${STATE.today} &nbsp;·&nbsp; 点击「打印」可保存为 PDF</div>
+  `;
+}
+
+// ============================================================
+//  MODAL UTILS
+// ============================================================
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+
+// Close on overlay click
+document.querySelectorAll('.overlay').forEach(ov => {
+  ov.addEventListener('click', e => { if (e.target === ov) ov.classList.remove('show'); });
+});
+
+// ============================================================
+//  EXPORT / IMPORT
+// ============================================================
+function exportData() {
+  // Save as self-contained HTML with data embedded
+  const data = { projectName: STATE.projectName, today: STATE.today, lateThresh: STATE.lateThresh, upcomingDays: STATE.upcomingDays, tasks: STATE.tasks, _uid };
+  const dataJson = JSON.stringify(data);
+
+  // Get current page HTML and inject data
+  const html = document.documentElement.outerHTML;
+  const injected = html.replace(
+    /const EMBEDDED_DATA = .*?\/\* __EMBEDDED_DATA__ \*\//,
+    'const EMBEDDED_DATA = ' + dataJson + '; /* __EMBEDDED_DATA__ */'
+  );
+
+  const blob = new Blob([injected], { type: 'text/html;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (STATE.projectName || 'schedule') + '_' + STATE.today + '.html';
+  a.click();
+  showToast('✓ 已保存为 HTML 文件（含全部数据）', 'ok');
+}
+
+function exportJSON() {
+  const data = { projectName: STATE.projectName, today: STATE.today, lateThresh: STATE.lateThresh, upcomingDays: STATE.upcomingDays, tasks: STATE.tasks, _uid };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `schedule_${STATE.today}.json`;
+  a.click();
+  showToast('✓ 数据已导出为 JSON 文件', 'ok');
+}
+function importData() {
+  document.getElementById('excelTextarea').value = '';
+  document.getElementById('importTextarea').value = '';
+  document.getElementById('excelPreview').textContent = '';
+  switchImportTab('excel');
+  document.getElementById('importModal').classList.add('show');
+}
+
+function switchImportTab(tab) {
+  document.getElementById('pane-excel').style.display = tab === 'excel' ? '' : 'none';
+  document.getElementById('pane-json').style.display  = tab === 'json'  ? '' : 'none';
+  document.getElementById('tab-excel').style.background = tab === 'excel' ? 'var(--accent)' : 'transparent';
+  document.getElementById('tab-excel').style.color      = tab === 'excel' ? '#fff' : 'var(--text2)';
+  document.getElementById('tab-json').style.background  = tab === 'json'  ? 'var(--accent)' : 'transparent';
+  document.getElementById('tab-json').style.color       = tab === 'json'  ? '#fff' : 'var(--text2)';
+  document.getElementById('importConfirmBtn').textContent = tab === 'excel' ? '✓ 导入 Excel 数据' : '✓ 导入 JSON';
+  document.getElementById('importConfirmBtn').onclick = tab === 'excel' ? doImportExcel : doImport;
+}
+
+// ── EXCEL PASTE IMPORT ──
+function parseExcelDate(s) {
+  if (!s || s === '—' || s.trim() === '') return '';
+  s = s.trim();
+  // formats: 2026/3/25  2026-3-25  2026/03/25  25/3/2026  3/25/2026
+  let m;
+  // yyyy/M/d or yyyy-M-d
+  m = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+  if (m) return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
+  // M/d/yyyy
+  m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  if (m) return `${m[3]}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`;
+  return '';
+}
+
+function parseDurationDays(s) {
+  if (!s || s.trim() === '') return 0;
+  s = s.trim();
+  const m = s.match(/(\d+(\.\d+)?)\s*(days?|天|d)/i);
+  if (m) return Math.round(parseFloat(m[1]));
+  if (/^\d+$/.test(s)) return parseInt(s);
+  return 0;
+}
+
+// Parse predecessor string like "5", "5FS", "5FS+1 day", "5,6", "5SS"
+function parsePredecessors(s) {
+  if (!s || s.trim() === '' || s.trim() === '—') return [];
+  return s.split(/[,;，；]/).map(p => {
+    p = p.trim();
+    const m = p.match(/^(\d+)\s*(FS|FF|SS|SF)?\s*([+\-]\s*\d+\s*(days?|天|d)?)?$/i);
+    if (m) return { rowNum: parseInt(m[1]), type: (m[2] || 'FS').toUpperCase(), lag: m[3] ? parseInt(m[3].replace(/\s/g,'')) : 0 };
+    const n = parseInt(p);
+    if (!isNaN(n)) return { rowNum: n, type: 'FS', lag: 0 };
+    return null;
+  }).filter(Boolean);
+}
+
+// Detect indent level from leading spaces/tabs in task name
+function detectIndent(name) {
+  const m = name.match(/^([\s\u00a0]+)/);
+  if (!m) return { level: 0, clean: name.trim() };
+  const ws = m[1];
+  // count leading spaces (tab=4)
+  let spaces = 0;
+  for (const c of ws) spaces += (c === '\t' ? 4 : 1);
+  return { level: Math.round(spaces / 2), clean: name.trim() };
+}
+
+function doImportExcel() {
+  const raw = document.getElementById('excelTextarea').value.trim();
+  if (!raw) { showToast('✗ 请先粘贴 Excel 内容', 'err'); return; }
+
+  const lines = raw.split(/\r?\n/).filter(l => l.trim());
+  if (lines.length < 2) { showToast('✗ 数据行数不足', 'err'); return; }
+
+  // Parse header row to find column indices
+  const headers = lines[0].split('\t').map(h => h.trim().toLowerCase());
+  function findCol(...keys) {
+    for (const k of keys) {
+      const i = headers.findIndex(h => h.includes(k));
+      if (i >= 0) return i;
+    }
+    return -1;
+  }
+  const colName  = findCol('任务名称','名称','task name','name','任务');
+  const colDur   = findCol('工期','duration','天');
+  const colStart = findCol('开始时间','开始','start');
+  const colEnd   = findCol('完成时间','完成','finish','end');
+  const colPred  = findCol('前置任务','前置','predecessor','pred');
+
+  if (colName < 0) { showToast('✗ 找不到「任务名称」列，请确认表头', 'err'); return; }
+
+  // Parse data rows
+  const rows = [];
+  for (let i = 1; i < lines.length; i++) {
+    const cells = lines[i].split('\t');
+    const rawName = colName >= 0 ? (cells[colName] || '') : '';
+    if (!rawName.trim()) continue;
+    const { level, clean: name } = detectIndent(rawName);
+    rows.push({
+      rowNum: i,          // 1-based row number (matches MPP predecessor refs)
+      name,
+      level,
+      dur:   colDur   >= 0 ? parseDurationDays(cells[colDur]   || '') : 0,
+      start: colStart >= 0 ? parseExcelDate(cells[colStart]    || '') : '',
+      end:   colEnd   >= 0 ? parseExcelDate(cells[colEnd]      || '') : '',
+      preds: colPred  >= 0 ? parsePredecessors(cells[colPred]  || '') : [],
+    });
+  }
+
+  if (!rows.length) { showToast('✗ 未解析到任何任务行', 'err'); return; }
+
+  // Build tasks with parent-child via level
+  _uid = 1;
+  const tasks = [];
+  const rowToId = {};   // rowNum -> task id
+  const idxToId = {};   // rows index -> task id
+
+  // Level stack: stack[level] = id of last task at that level
+  const stack = [];
+
+  rows.forEach((r, ri) => {
+    const id = uid();
+    rowToId[r.rowNum] = id;
+    idxToId[ri] = id;
+
+    // Find parent: nearest task at level-1
+    let pid = null;
+    if (r.level > 0) {
+      for (let lv = r.level - 1; lv >= 0; lv--) {
+        if (stack[lv] !== undefined) { pid = stack[lv]; break; }
+      }
+    }
+    stack[r.level] = id;
+    // Clear deeper levels
+    for (let lv = r.level + 1; lv < stack.length; lv++) stack[lv] = undefined;
+
+    tasks.push({
+      id, pid,
+      name: r.name,
+      wbs: '',
+      planStart:  r.start,
+      planEnd:    r.end,
+      milestone:  false,
+      actualStart: null,
+      actualEnd:   null,
+      collapsed:   false,
+      predecessors: r.preds,  // store for display
+      _rowNum: r.rowNum,
+    });
+  });
+
+  // Resolve predecessor rowNums -> ids
+  tasks.forEach(t => {
+    if (t.predecessors && t.predecessors.length) {
+      t.predecessors = t.predecessors.map(p => {
+        const tid = rowToId[p.rowNum];
+        return tid ? { ...p, id: tid } : null;
+      }).filter(Boolean);
+    }
+  });
+
+  STATE.tasks = tasks;
+  computeWBS(STATE.tasks);
+  renderAll();
+  closeModal('importModal');
+  showToast(`✓ 成功导入 ${tasks.length} 个任务，前置任务已解析`, 'ok');
+}
+
+function doImport() {
+  try {
+    const raw = document.getElementById('importTextarea').value;
+    const data = JSON.parse(raw);
+    STATE.projectName = data.projectName || '我的项目';
+    STATE.today = data.today || todayStr();
+    STATE.lateThresh = data.lateThresh || 0;
+    STATE.upcomingDays = data.upcomingDays || 7;
+    STATE.tasks = data.tasks || [];
+    if (data._uid) _uid = data._uid;
+    computeWBS(STATE.tasks);
+    renderAll();
+    closeModal('importModal');
+    showToast('✓ 数据导入成功', 'ok');
+  } catch(e) {
+    showToast('✗ JSON 格式错误，请检查', 'err');
+  }
+}
+
+// ============================================================
+//  TOAST
+// ============================================================
+let _toastTimer;
+function showToast(msg, type='ok') {
+  const t = document.getElementById('toast');
+  const icons = { ok:'✓', warn:'⚠', err:'✗' };
+  const cls   = { ok:'t-ok', warn:'t-warn', err:'t-err' };
+  t.className = `toast ${cls[type]||''}`;
+  t.innerHTML = `<span class="toast-icon">${icons[type]||'ℹ'}</span>${msg}`;
+  t.classList.add('show');
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+// ============================================================
+//  SCROLL SYNC (tree <-> gantt)
+// ============================================================
+const treeEl  = document.getElementById('taskTree');
+const chartEl = document.getElementById('chartScroll');
+let _lockScroll = false;
+treeEl.addEventListener('scroll', () => {
+  if (_lockScroll) return;
+  _lockScroll = true;
+  chartEl.scrollTop = treeEl.scrollTop;
+  requestAnimationFrame(() => _lockScroll = false);
+});
+chartEl.addEventListener('scroll', () => {
+  if (_lockScroll) return;
+  _lockScroll = true;
+  treeEl.scrollTop = chartEl.scrollTop;
+  requestAnimationFrame(() => _lockScroll = false);
+});
+
+// ============================================================
+//  INIT
+// ============================================================
+STATE.today = todayStr(); // always use real today for status calc
+
+// Priority: embedded data (saved file) > localStorage
+function loadData(data) {
+  if (!data) return;
+  STATE.projectName = data.projectName || STATE.projectName;
+  STATE.lateThresh  = data.lateThresh  != null ? data.lateThresh  : 0;
+  STATE.upcomingDays= data.upcomingDays != null ? data.upcomingDays : 7;
+  STATE.tasks       = data.tasks || [];
+  if (data._uid) _uid = data._uid;
+}
+
+if (EMBEDDED_DATA) {
+  loadData(EMBEDDED_DATA);
+} else {
+  try {
+    const saved = localStorage.getItem('scheduleProData');
+    if (saved) loadData(JSON.parse(saved));
+  } catch(e) {}
+}
+
+// Sync settings panel
+document.getElementById('s-today').value = STATE.today;
+document.getElementById('s-projName').value = STATE.projectName;
+document.getElementById('s-lateThresh').value = STATE.lateThresh;
+document.getElementById('s-upcomingDays').value = STATE.upcomingDays;
+document.getElementById('projNameDisplay').textContent = STATE.projectName;
+document.getElementById('todayBadge').textContent = STATE.today;
+
+// Auto-save to localStorage (backup)
+setInterval(() => {
+  try {
+    localStorage.setItem('scheduleProData', JSON.stringify({
+      projectName: STATE.projectName, today: STATE.today,
+      lateThresh: STATE.lateThresh, upcomingDays: STATE.upcomingDays,
+      tasks: STATE.tasks, _uid
+    }));
+  } catch(e) {}
+}, 5000);
+
+// ============================================================
+//  TODAY DASHBOARD
+// ============================================================
+function showTodayDashboard() {
+  const today = parseDate(STATE.today);
+  const realTasks = STATE.tasks.filter(t => !hasChildren(t));
+
+  // Categories
+  const starting = realTasks.filter(t => {
+    if (!t.planStart || t.actualStart) return false;
+    return t.planStart === STATE.today;
+  });
+  const inProgress = realTasks.filter(t => {
+    if (!t.planStart || !t.planEnd) return false;
+    const ps = parseDate(t.planStart);
+    const pe = parseDate(t.planEnd);
+    return t.actualStart && !t.actualEnd && ps <= today && pe >= today;
+  });
+  const overdue = realTasks.filter(t => {
+    const s = getStatus(t);
+    return s === 'in-progress-late' || s === 'not-started-late';
+  });
+  const completedToday = realTasks.filter(t => t.actualEnd === STATE.today);
+
+  document.getElementById('tdDate').textContent = STATE.today;
+
+  const body = document.getElementById('tdBody');
+  body.innerHTML = '';
+
+  // Stats row
+  const stats = document.createElement('div');
+  stats.className = 'td-stats';
+  [
+    { n: starting.length,       label: '今日开工',  color: '#3b82f6' },
+    { n: inProgress.length,     label: '进行中',    color: '#06b6d4' },
+    { n: overdue.length,        label: '超期未完',  color: '#ef4444' },
+    { n: completedToday.length, label: '今日完成',  color: '#10b981' },
+  ].forEach(s => {
+    const el = document.createElement('div');
+    el.className = 'td-stat';
+    el.innerHTML = `<div class="td-stat-n" style="color:${s.color}">${s.n}</div><div class="td-stat-l">${s.label}</div>`;
+    stats.appendChild(el);
+  });
+  body.appendChild(stats);
+
+  // Helper: render a section of cards
+  function renderSection(title, color, tasks, extraFn) {
+    if (!tasks.length) return;
+    const sec = document.createElement('div');
+    sec.className = 'td-section';
+    const titleEl = document.createElement('div');
+    titleEl.className = 'td-section-title';
+    titleEl.innerHTML = `<span style="width:10px;height:10px;border-radius:2px;background:${color};display:inline-block;flex-shrink:0"></span>${title}<span style="background:rgba(255,255,255,.08);border-radius:10px;padding:1px 8px;font-family:var(--font-mono)">${tasks.length}</span>`;
+    sec.appendChild(titleEl);
+
+    tasks.forEach(t => {
+      const card = document.createElement('div');
+      card.className = 'td-card';
+      card.style.cursor = 'pointer';
+      card.addEventListener('click', () => { closeTodayDash(); selectTask(t.id); });
+
+      const accent = document.createElement('div');
+      accent.className = 'td-card-accent';
+      accent.style.background = color;
+      card.appendChild(accent);
+
+      const cardBody = document.createElement('div');
+      cardBody.className = 'td-card-body';
+
+      const secName = getSection(t);
+      const dur = (t.planStart && t.planEnd) ? daysBetween(parseDate(t.planStart), parseDate(t.planEnd)) : 0;
+      const extra = extraFn ? extraFn(t) : '';
+
+      cardBody.innerHTML = `
+        <div class="td-card-name">${t.milestone ? '◆ ' : ''}${t.name || '(未命名)'}</div>
+        <div class="td-card-meta">
+          <span class="td-card-sec">${secName}</span>
+          <span class="td-card-dates">${fmtFull(t.planStart)} → ${fmtFull(t.planEnd)}</span>
+          <span>${dur} 天</span>
+          ${extra}
+        </div>`;
+      card.appendChild(cardBody);
+      sec.appendChild(card);
+    });
+    body.appendChild(sec);
+  }
+
+  renderSection('今日开工', '#3b82f6', starting, t =>
+    `<span style="color:#60a5fa;font-size:10.5px">▶ 今天开始</span>`
+  );
+  renderSection('进行中任务', '#06b6d4', inProgress, t => {
+    const pe = parseDate(t.planEnd);
+    const daysLeft = daysBetween(today, pe);
+    return `<span style="color:${daysLeft<=2?'#f59e0b':'#06b6d4'};font-size:10.5px">还剩 ${daysLeft} 天</span>`;
+  });
+  renderSection('超期未完成', '#ef4444', overdue, t => {
+    const pe = parseDate(t.planEnd);
+    const over = daysBetween(pe, today);
+    const st = getStatus(t);
+    return `<span style="color:#f87171;font-size:10.5px">超期 ${over} 天 · ${STATUS_LABEL[st]||''}</span>`;
+  });
+  renderSection('今日完成 🎉', '#10b981', completedToday, t =>
+    `<span style="color:#34d399;font-size:10.5px">✓ 今日完成</span>`
+  );
+
+  if (!starting.length && !inProgress.length && !overdue.length && !completedToday.length) {
+    body.innerHTML += `<div class="td-empty"><div style="font-size:36px;margin-bottom:10px">🌤</div>今日暂无需关注的任务</div>`;
+  }
+
+  document.getElementById('todayDashOverlay').classList.add('show');
+}
+
+function closeTodayDash() {
+  document.getElementById('todayDashOverlay').classList.remove('show');
+}
+
+// ── PANEL RESIZE DRAG ──
+(function(){
+  const handle = document.getElementById('panelResizeHandle');
+  const panel  = document.getElementById('leftPanel');
+  let startX, startW;
+  handle.addEventListener('mousedown', e => {
+    startX = e.clientX;
+    startW = panel.offsetWidth;
+    handle.classList.add('dragging');
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+    e.preventDefault();
+  });
+  function onMove(e) {
+    const w = Math.max(160, Math.min(700, startW + e.clientX - startX));
+    panel.style.width = w + 'px';
+  }
+  function onUp() {
+    handle.classList.remove('dragging');
+    document.removeEventListener('mousemove', onMove);
+    document.removeEventListener('mouseup', onUp);
+  }
+})();
+// ============================================================
+//  PROGRESS FRONTLINE
+// ============================================================
+function renderProgressFrontline(visible, chartStart, totalDays) {
+  const inner = document.getElementById('chartInner');
+  
+  // 移除旧的前锋线
+  const oldLine = inner.querySelector('.progress-frontline');
+  if (oldLine) oldLine.remove();
+  
+  // 计算进度前锋线位置：找出所有任务中最早的"应完成但未完成"的日期
+  const today = parseDate(STATE.today);
+  let frontlineDate = null;
+  
+  visible.forEach(t => {
+    if (t.milestone || !t.planStart || !t.planEnd) return;
+    
+    const planStart = parseDate(t.planStart);
+    const planEnd = parseDate(t.planEnd);
+    
+    // 如果任务已经完成，跳过
+    if (t.actualEnd) return;
+    
+    // 如果任务已开始但未完成，根据进度计算应到达的日期
+    if (t.actualStart) {
+      const totalDur = daysBetween(planStart, planEnd);
+      const elapsed = daysBetween(parseDate(t.actualStart), today);
+      const progress = Math.min(elapsed / totalDur, 0.95); // 最多算95%
+      
+      const expectedDate = addDays(planStart, Math.floor(totalDur * progress));
+      
+      if (!frontlineDate || expectedDate < frontlineDate) {
+        frontlineDate = expectedDate;
+      }
+    }
+    // 如果任务应该已经开始但还没开始
+    else if (today >= planStart) {
+      if (!frontlineDate || planStart < frontlineDate) {
+        frontlineDate = planStart;
+      }
+    }
+  });
+  
+  // 如果没有找到合适的日期，使用今天
+  if (!frontlineDate) frontlineDate = today;
+  
+  // 计算前锋线的位置
+  const offset = daysBetween(chartStart, frontlineDate);
+  
+  if (offset >= 0 && offset < totalDays) {
+    const line = document.createElement('div');
+    line.className = 'progress-frontline';
+    line.style.left = (offset * DAY_W) + 'px';
+    inner.appendChild(line);
+  }
+}
+
+renderAll();
+showToast('📋 时标网络图模板就绪 · 点击「编辑任务」开始填写', 'warn');
+</script>
+
+
+</body></html>
